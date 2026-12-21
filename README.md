@@ -1,0 +1,268 @@
+# AI-AGENTS
+
+### Local-first Multi-Agent AI System
+
+![Version](https://img.shields.io/badge/version-0.1.0--alpha-blue)
+![Python](https://img.shields.io/badge/Python-3.14-blue)
+![Tests](https://img.shields.io/badge/tests-108%20passed-brightgreen)
+![Status](https://img.shields.io/badge/status-active%20development-orange)
+![Inference](https://img.shields.io/badge/inference-local-green)
+
+**Author:** José Bernardo Peña Arcila
+
+## English
+
+### Overview
+
+AI-AGENTS is a local-first multi-agent AI framework
+under active development, designed to combine local
+language models, deterministic computational tools,
+specialized agents, independent validation mechanisms,
+and controlled task orchestration.
+
+The project explores practical approaches to AI
+automation, data protection, technological independence,
+and resource-efficient local inference.
+
+Its initial application demonstrates project performance
+analysis using Earned Value Management (EVM).
+
+### Core capabilities
+
+- Local LLM inference through Ollama.
+- Provider-independent LLM interfaces.
+- Specialized research and analysis agents.
+- Deterministic EVM calculations.
+- Independent response validation.
+- Controlled multi-agent orchestration.
+- Explicit web authorization through the main interface.
+- Local Markdown report generation.
+- Automated regression and integration testing.
+
+### Architecture
+
+```mermaid
+flowchart TD
+    U[User / CLI] --> C[Coordinator]
+    C --> A[Analyst]
+    C --> R[Researcher]
+    A --> E[Deterministic EVM Engine]
+    A --> P[LLM Provider Interface]
+    P --> O[Ollama]
+    A --> V[Independent Validators]
+    R --> W[Web Search and Reader]
+    R --> L[Local LLM]
+    A --> D[Documenter]
+    R --> D
+    D --> F[Local Reports]
+```
+
+### Technology stack
+
+| Component | Technology |
+|---|---|
+| Programming language | Python |
+| Operating system | Linux |
+| Local inference | Ollama |
+| Language model | Qwen3 1.7B |
+| LLM integration | LangChain Ollama |
+| Web search | DDGS |
+| Web processing | Requests / BeautifulSoup |
+| Testing | unittest |
+| Version control | Git |
+| Future orchestration | LangGraph |
+
+### Installation
+
+Prerequisites:
+
+- Python 3.14
+- Git
+- Ollama installed and running
+
+```bash
+git clone https://github.com/jbpa19/AI-AGENTS.git
+cd AI-AGENTS
+
+python3 -m venv .venv
+source .venv/bin/activate
+
+pip install -r requirements.txt
+
+ollama pull qwen3:1.7b
+```
+
+### Usage
+
+Local project analysis:
+
+```bash
+python main.py analysis \
+    --pv 80000 \
+    --ev 70000 \
+    --ac 75000 \
+    --bac 100000 \
+    --save
+```
+
+Explicitly authorized web research:
+
+```bash
+python main.py research \
+    --topic "Earned Value Management" \
+    --allow-web \
+    --save
+```
+
+Only use non-sensitive information in external
+research queries.
+
+Combined workflow:
+
+```bash
+python main.py combined \
+    --pv 80000 \
+    --ev 70000 \
+    --ac 75000 \
+    --bac 100000 \
+    --topic "EVM performance improvement" \
+    --allow-web \
+    --save
+```
+
+### Automated testing
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+Latest verified result: 108 automated tests passed.
+
+### Hardware demonstration
+
+The integrated local analysis workflow was tested
+on December 21, 2026, using:
+
+- Sony VAIO laptop.
+- Intel Core i3-2310M processor.
+- Approximately 11.6 GB RAM.
+- Linux Lite 8.0.
+- Python 3.14.4.
+- Qwen3 1.7B running on CPU.
+
+Observed results:
+
+| Metric | Result |
+|---|---:|
+| End-to-end execution | 55.821 seconds |
+| LLM total time | 53.917 seconds |
+| Prompt tokens | 193 |
+| Generated tokens | 82 |
+| Generation speed | 3.59 tokens/s |
+| Model size reported by Ollama | 1.9 GB |
+| Automated tests passed | 108 |
+
+These measurements represent one observed execution,
+not a controlled comparative benchmark.
+
+### Security approach
+
+The project follows a local-first design philosophy.
+
+Current controls include:
+
+- Explicit web authorization through the CLI and coordinator.
+- Deterministic validation of selected LLM output constraints.
+- Web reader restrictions on local and private destinations.
+- Local report storage.
+- Exclusion of operational data and backups from Git.
+- Preservation of objective analysis when LLM inference fails.
+
+These controls are preliminary. They do not constitute
+a complete security boundary or production-grade
+security certification.
+
+### Current limitations
+
+- Deterministic rather than autonomous orchestration.
+- LangGraph integration remains planned.
+- Research agent provider abstraction remains pending.
+- Semantic validation is incomplete.
+- Output length and formatting are not fully enforced.
+- Direct agent invocation can bypass coordinator permissions.
+- Advanced identity, authorization, and isolation controls
+  remain under development.
+- Installation on independent hardware is not yet verified.
+- Integrated live research and combined workflows require
+  additional end-to-end verification.
+
+### Roadmap
+
+- Generalized agent and tool interfaces.
+- Structured task and response contracts.
+- LangGraph orchestration.
+- Semantic and contextual validation.
+- Agent identity and authorization.
+- Controlled tool execution.
+- Auditability and security policy enforcement.
+- Educational and enterprise applications.
+
+---
+
+## Español
+
+### Descripción
+
+AI-AGENTS es un sistema multiagente de inteligencia
+artificial orientado al procesamiento local.
+
+Su arquitectura combina modelos de lenguaje,
+herramientas computacionales deterministas, agentes
+especializados, validadores independientes y mecanismos
+controlados de coordinación.
+
+El proyecto investiga alternativas para la automatización
+inteligente, la protección de datos, la independencia
+tecnológica y el aprovechamiento de recursos
+computacionales limitados.
+
+Su primera aplicación funcional está orientada al análisis
+del desempeño de proyectos mediante la metodología
+Earned Value Management (EVM).
+
+### Capacidades actuales
+
+- Inferencia local mediante Ollama.
+- Interfaces independientes de proveedores LLM.
+- Agentes especializados en investigación y análisis.
+- Cálculos deterministas de indicadores EVM.
+- Validación independiente de respuestas.
+- Coordinación controlada de tareas.
+- Autorización explícita para investigación web desde la CLI.
+- Generación local de informes Markdown.
+- 108 pruebas automatizadas superadas.
+
+### Estado del proyecto
+
+Versión de desarrollo: 0.1.0-alpha.
+
+La arquitectura continúa evolucionando hacia un sistema
+generalizable, extensible y tecnológicamente independiente.
+
+La integración de LangGraph, la validación semántica,
+la identidad de agentes y los mecanismos avanzados
+de autorización y seguridad forman parte del desarrollo
+posterior.
+
+Los controles actuales no representan una garantía
+integral de seguridad ni una certificación para
+entornos de producción.
+
+### Autor
+
+José Bernardo Peña Arcila
+
+Research, Network Engineering, Local AI Systems,
+Multi-Agent Architectures and Educational Technologies.
+
+GitHub: https://github.com/jbpa19

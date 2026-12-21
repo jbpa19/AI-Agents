@@ -1,0 +1,48 @@
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+credentials.json
+secrets.json
+
+# Local data
+database/
+logs/
+reports/
+*.db
+*.sqlite
+*.sqlite3
+
+# Backup files
+*backup*
+agents/researcherold.py
+*.bak
+*.old
+
+# Editors and operating systems
+.vscode/
+.idea/
+.DS_Store
+*~
+
+# Local AI models
+*.gguf
+*.safetensors
+models/
+
+# Legacy documentation pending review
+documentation/manual_tecnico_AI_AGENTS.md
+documentation/guia_rapida_terminal_AI_AGENTS.txt
