@@ -70,9 +70,9 @@ def _decode(raw, key, session, expected_pid, request_mac):
         raise WorkerUnavailableError("Respuesta del trabajador EVM inválida.") from None
 
 
-def _spawn(raw, key):
+def _spawn(raw, key, *, worker=WORKER):
     """Send the session key only through a dedicated anonymous pipe."""
-    with tempfile.TemporaryDirectory(prefix="ai-agents-evm-") as directory:
+    with tempfile.TemporaryDirectory(prefix="ai-agents-worker-") as directory:
         with tempfile.TemporaryFile(dir=directory) as out:
             read_fd, write_fd = os.pipe()
             try:
@@ -82,7 +82,7 @@ def _spawn(raw, key):
                 finally:
                     os.close(write_fd)
                 process = subprocess.Popen(
-                    [sys.executable, "-I", "-S", "-B", str(WORKER), str(read_fd)],
+                    [sys.executable, "-I", "-S", "-B", str(worker), str(read_fd)],
                     stdin=subprocess.PIPE, stdout=out, stderr=subprocess.DEVNULL,
                     cwd=directory, env={"LANG": "C.UTF-8"}, close_fds=True,
                     pass_fds=(read_fd,), shell=False, start_new_session=True,

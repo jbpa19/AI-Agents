@@ -37,21 +37,21 @@ def _canonical(payload):
                       ensure_ascii=True, allow_nan=False).encode("ascii")
 
 
-def _tag(key, direction, body):
+def _tag(key, direction, body, domain=_DOMAIN):
     if type(key) is not bytes or len(key) != KEY_BYTES:
         raise ValueError("Invalid IPC key.")
     if direction not in ("request", "response"):
         raise ValueError("Invalid IPC direction.")
-    return hmac.digest(key, _DOMAIN + direction.encode("ascii") + b"\x00"
+    return hmac.digest(key, domain + direction.encode("ascii") + b"\x00"
                        + _canonical(body), "sha256").hex()
 
 
-def seal(key, direction, body):
-    tag = _tag(key, direction, body)
+def seal(key, direction, body, *, domain=_DOMAIN):
+    tag = _tag(key, direction, body, domain)
     return _canonical({"body": body, "mac": tag}), tag
 
 
-def open_message(key, direction, raw, limit):
+def open_message(key, direction, raw, limit, *, domain=_DOMAIN):
     if type(raw) is not bytes or not 0 < len(raw) <= limit:
         raise ValueError("Invalid IPC message size.")
     envelope = json.loads(raw.decode("ascii"), object_pairs_hook=_unique_pairs,
@@ -60,7 +60,7 @@ def open_message(key, direction, raw, limit):
             or type(envelope["body"]) is not dict
             or not valid_hex(envelope["mac"], 64)):
         raise ValueError("Invalid IPC envelope.")
-    expected = _tag(key, direction, envelope["body"])
+    expected = _tag(key, direction, envelope["body"], domain)
     if not hmac.compare_digest(expected, envelope["mac"]):
         raise ValueError("Invalid IPC authentication.")
     return envelope["body"], envelope["mac"]

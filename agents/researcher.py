@@ -2,6 +2,7 @@
 from langchain_ollama import ChatOllama
 from tools.web_search import search_web
 from tools.web_reader import read_webpage
+from tools.research_broker import select_sources, MAX_READS
 from interfaces.web_authorization import (
     AuditStage, WebAuthorization, WebPermission, require_web_permission,
 )
@@ -26,14 +27,7 @@ def research(topic: str, *, authorization: WebAuthorization | None = None):
 
     results = search_web(topic, max_results=5, authorization=authorization)
 
-    valid_results = [
-        item for item in results
-        if item.get("title")
-        and item.get("url", "").startswith("http")
-        and item.get("description")
-        and "error de búsqueda" not in item.get("title", "").lower()
-        and "no results found" not in item.get("description", "").lower()
-    ]
+    valid_results = select_sources(results, authorization=authorization)
 
     if not valid_results:
         return (
@@ -46,7 +40,7 @@ def research(topic: str, *, authorization: WebAuthorization | None = None):
 
     # Leer como máximo tres páginas para limitar
     # el consumo de memoria y recursos del equipo.
-    for i, item in enumerate(valid_results[:3], 1):
+    for i, item in enumerate(valid_results[:MAX_READS], 1):
 
         print(
             f"\n[INVESTIGADOR] Leyendo fuente {i}: "
@@ -137,7 +131,7 @@ PREGUNTA INVESTIGADA:
 
 RESULTADOS VÁLIDOS ENCONTRADOS: {len(valid_results)}
 PÁGINAS LEÍDAS CORRECTAMENTE: {pages_read}
-PÁGINAS INTENTADAS: {min(len(valid_results), 3)}
+PÁGINAS INTENTADAS: {min(len(valid_results), MAX_READS)}
 
 ========== INFORME ==========
 
