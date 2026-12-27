@@ -12,6 +12,9 @@ from interfaces.web_authorization import AgentIdentity, WebPermission
 class TestCoordinator(unittest.TestCase):
 
     def setUp(self):
+        identities = patch("interfaces.agent_identity._issued", {})
+        identities.start()
+        self.addCleanup(identities.stop)
         grants = patch("interfaces.web_authorization._active_grants", {})
         grants.start()
         self.addCleanup(grants.stop)
