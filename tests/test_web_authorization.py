@@ -20,6 +20,9 @@ URL = "https://example.test/article"
 class TestWebAuthorization(unittest.TestCase):
 
     def setUp(self):
+        grants = patch("interfaces.web_authorization._active_grants", {})
+        grants.start()
+        self.addCleanup(grants.stop)
         audit = patch("interfaces.web_authorization.record_decision")
         audit.start()
         self.addCleanup(audit.stop)
@@ -66,8 +69,8 @@ class TestWebAuthorization(unittest.TestCase):
                     require_web_permission(context, WebPermission.READ)
 
     def test_scopes_are_independent(self):
-        context = WebAuthorization(
-            AgentIdentity.RESEARCHER, frozenset({WebPermission.SEARCH})
+        context = grant_research_web(
+            True, permissions=frozenset({WebPermission.SEARCH})
         )
         require_web_permission(context, WebPermission.SEARCH)
         with self.assertRaises(PermissionError):
@@ -92,8 +95,8 @@ class TestWebAuthorization(unittest.TestCase):
             pool.assert_not_called()
 
     def test_partial_context_cannot_read(self):
-        context = WebAuthorization(
-            AgentIdentity.RESEARCHER, frozenset({WebPermission.SEARCH})
+        context = grant_research_web(
+            True, permissions=frozenset({WebPermission.SEARCH})
         )
         with patch.object(web_reader.socket, "getaddrinfo") as dns:
             with self.assertRaises(PermissionError):
@@ -103,8 +106,8 @@ class TestWebAuthorization(unittest.TestCase):
             dns.assert_not_called()
 
     def test_read_only_context_cannot_search(self):
-        context = WebAuthorization(
-            AgentIdentity.RESEARCHER, frozenset({WebPermission.READ})
+        context = grant_research_web(
+            True, permissions=frozenset({WebPermission.READ})
         )
         with patch.object(web_search, "DDGS") as ddgs:
             with self.assertRaises(PermissionError):
@@ -133,8 +136,8 @@ class TestWebAuthorization(unittest.TestCase):
             llm.invoke.assert_not_called()
 
     def test_partial_agent_context_denied_before_search(self):
-        context = WebAuthorization(
-            AgentIdentity.RESEARCHER, frozenset({WebPermission.SEARCH})
+        context = grant_research_web(
+            True, permissions=frozenset({WebPermission.SEARCH})
         )
         with patch.object(researcher, "search_web") as search:
             with self.assertRaises(PermissionError):

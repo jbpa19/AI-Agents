@@ -16,14 +16,16 @@ AUDIT_DIR = Path(__file__).resolve().parents[1] / "logs"
 AUDIT_FILENAME = "security_audit.jsonl"
 
 _ALLOWED = {
-    "event": frozenset({"grant", "permission_check"}),
+    "event": frozenset({"grant", "permission_check", "revoke"}),
     "agent": frozenset({"researcher", "analyst", "documenter", "coordinator", "unknown"}),
-    "permission": frozenset({"web:grant", "web:search", "web:read", "unknown"}),
-    "stage": frozenset({"grant", "policy", "research_entry", "search_tool", "dns_reader", "unknown"}),
+    "permission": frozenset({"web:grant", "web:revoke", "web:search", "web:read", "unknown"}),
+    "stage": frozenset({"grant", "revoke", "policy", "research_entry", "search_tool", "dns_reader", "http_reader", "unknown"}),
     "decision": frozenset({"allowed", "denied"}),
     "reason": frozenset({"explicit_approval", "approval_missing", "invalid_approval",
                          "scope_granted", "invalid_context", "invalid_permission",
-                         "invalid_stage", "wrong_agent", "missing_scope"}),
+                         "invalid_stage", "wrong_agent", "missing_scope",
+                         "invalid_lease", "inactive_grant", "expired_grant",
+                         "grant_revoked", "capacity_limit"}),
 }
 
 
@@ -33,7 +35,8 @@ class AuditUnavailableError(PermissionError):
 
 def record_decision(*, event: str, agent: str, permission: str,
                     stage: str, decision: str, reason: str,
-                    request_id: UUID | None = None) -> None:
+                    request_id: UUID | None = None,
+                    ttl_seconds: int | None = None) -> None:
     """Append one validated record to a private, local regular file."""
     fields = dict(event=event, agent=agent, permission=permission,
                   stage=stage, decision=decision, reason=reason)
@@ -42,12 +45,19 @@ def record_decision(*, event: str, agent: str, permission: str,
         raise ValueError("Invalid audit metadata.")
     if request_id is not None and type(request_id) is not UUID:
         raise ValueError("Invalid audit request ID.")
+    if ttl_seconds is not None and (
+        type(ttl_seconds) is not int or not 1 <= ttl_seconds <= 900
+        or event != "grant" or decision != "allowed"
+    ):
+        raise ValueError("Invalid audit lease duration.")
 
     record = {
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "request_id": str(request_id) if request_id is not None else None,
         **fields,
     }
+    if ttl_seconds is not None:
+        record["ttl_seconds"] = ttl_seconds
     data = (json.dumps(record, separators=(",", ":")) + "\n").encode("utf-8")
 
     directory_fd = None
