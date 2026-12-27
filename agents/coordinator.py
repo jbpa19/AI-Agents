@@ -6,7 +6,7 @@ authorized by the caller.
 """
 
 from agents.documenter import save_report
-from interfaces.web_authorization import grant_research_web
+from interfaces.web_authorization import grant_research_web, revoke_web_authorization
 
 
 class Coordinator:
@@ -42,7 +42,10 @@ class Coordinator:
         from agents.researcher import research
 
         authorization = grant_research_web(self._allow_web)
-        return research(topic.strip(), authorization=authorization)
+        try:
+            return research(topic.strip(), authorization=authorization)
+        finally:
+            revoke_web_authorization(authorization)
 
     def combined(self, pv, ev, ac, bac, topic: str) -> str:
         """Combine local analysis and authorized research."""

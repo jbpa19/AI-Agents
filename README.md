@@ -180,7 +180,7 @@ The project follows a local-first design philosophy.
 Current controls include:
 
 - Explicit web authorization through the CLI and coordinator, propagated to the research agent and enforced by the search tool, reader and DNS validation helper before external operations.
-- Immutable authorization context with a researcher identity label and distinct search/read scopes. Missing, invalid or insufficient contexts are denied. Only trusted orchestration code should issue contexts; they are not authenticated credentials.
+- Immutable authorization context with a researcher identity label and distinct search/read scopes. Missing, invalid, insufficient, unissued, expired or revoked contexts are denied. Only trusted orchestration code should issue contexts; they are not authenticated credentials.
 - Deterministic validation of selected LLM output constraints.
 - Web reader restrictions on local and private destinations, with offline regression tests covering DNS results and connection policy.
 - Local report storage.
@@ -193,9 +193,15 @@ security certification.
 
 The normal invocation remains `python main.py research --topic "Example" --allow-web`. Direct Python calls to `research`, `search_web`, `read_webpage` and `is_safe_url` now require a valid explicit authorization context appropriate to the operation. Use the main CLI rather than running the individual modules as scripts. The policy does not prevent arbitrary Python code in the same process from creating a context or accessing the network by other means.
 
+### Temporary web authorization
+
+Each normal coordinator research task receives a fresh in-memory lease with a 300-second (5-minute) default validity, measured using a monotonic clock. Trusted callers may select an integer duration from 1 to 900 seconds and a nonempty subset of search/read permissions. A lease must be registered and the exact issued context used; reconstructed values, expired and revoked grants are rejected. The active registry has a capacity of 256 leases, discards expired entries during issuance, is not persisted, and is reset in forked Linux child processes. The coordinator revokes its grant in a `finally` block on completion or failure. Direct trusted callers that explicitly obtain a grant must also revoke it when finished.
+
+The reader rechecks the lease after DNS resolution and before HTTP transport. Revocation blocks new checks, not network operations already authorized or in flight, and cannot constrain arbitrary Python code in the same process. CLI usage remains unchanged; the approval is still explicit via `--allow-web`. Audit failure blocks issuance and permission checks; revocation removes the lease before writing its audit decision, including when the log is unavailable.
+
 ### Local authorization audit
 
-The Linux prototype writes policy decisions to `logs/security_audit.jsonl` (excluded from Git). Records include UTC time, a per-grant UUID for correlation, declared agent identity, requested permission, check stage, decision and fixed reason code. The CLI and coordinator record rejected web approvals, while the research entry point, search tool and DNS/reader layer record permission checks. The audit records authorization, not proof that a network operation subsequently succeeded.
+The Linux prototype writes policy decisions to `logs/security_audit.jsonl` (excluded from Git). Records include UTC time, a per-grant UUID for correlation, declared agent identity, requested permission, check stage, decision and fixed reason code. Successful grants include the requested TTL, and revocations and expired/inactive grant denials are recorded when checked. The CLI and coordinator record rejected web approvals, while the research entry point, search tool and DNS/reader layer record permission checks. The audit records authorization, not proof that a network operation subsequently succeeded.
 
 The local regular file is created with user-only read/write permissions (0600); unsafe files/directories and symlinks are rejected. The implementation appends structured JSON lines and synchronizes each record before allowing a web operation. If the record cannot be stored, web access is denied. Queries, URLs, credentials, reports, model responses and exception details are not logged. This is a cooperative, local file-based audit, not an encrypted, tamper-evident or system-wide log. Automatic rotation, retention policies, and externally enforced identity remain future work. Inspect the log locally; do not commit or share it.
 
@@ -219,7 +225,7 @@ The local regular file is created with user-only read/write permissions (0600); 
 - Structured task and response contracts.
 - LangGraph orchestration.
 - Semantic and contextual validation.
-- Authenticated agent identity, scoped delegation, revocation and enforcement outside the Python process.
+- Authenticated agent identity, scoped delegation and revocation enforced outside the Python process.
 - Controlled tool execution.
 - Tamper-evident audit storage, retention controls and external security policy enforcement.
 - Educational and enterprise applications.
@@ -260,6 +266,7 @@ Earned Value Management (EVM).
 - 108 pruebas originales superadas localmente y reproducidas en GitHub Actions; el conjunto ampliado de [131 pruebas automatizadas superadas](https://github.com/jbpa19/AI-Agents/actions/runs/52135663533) incluye 23 pruebas nuevas del lector web con DNS y transporte HTTP simulados (27 de diciembre de 2026, Ubuntu y Python 3.14). No se realizaron conexiones reales en esas pruebas ni se certifica la seguridad integral del sistema.
 - El cambio de autorización superó [147 pruebas automatizadas](https://github.com/jbpa19/AI-Agents/actions/runs/52137552299), incluidas 16 nuevas pruebas de permisos y propagación del contexto.
 - El registro de auditoría superó [166 pruebas automatizadas](https://github.com/jbpa19/AI-Agents/actions/runs/52138612938), incluidas 19 nuevas pruebas de privacidad, correlación, permisos del archivo y denegación ante fallos del registro.
+- Autorizaciones temporales y revocables por tarea: 300 segundos por defecto (cinco minutos), máximo 900 segundos para llamadores confiables, alcance de búsqueda/lectura, registro en memoria y revocación automática al finalizar o fallar la tarea del coordinador. Los contextos reconstruidos, vencidos o revocados se rechazan. El lector comprueba el permiso nuevamente después de DNS y antes de abrir el transporte HTTP. No se cancelan operaciones ya iniciadas ni se impide que código Python arbitrario utilice otros recursos.
 - Registro local de decisiones de autorización en `logs/security_audit.jsonl`, excluido de Git. Guarda hora UTC, identificador de correlación, identidad declarada, permiso, etapa, decisión y motivo fijo; no guarda consultas, URL, credenciales, informes ni respuestas del modelo. Si no se puede registrar una decisión, se deniega el acceso web. El archivo local tiene permisos 0600 y no equivale a un registro cifrado, inmutable o de todo el sistema; rotación y retención quedan pendientes.
 
 ### Estado del proyecto
@@ -269,7 +276,7 @@ Versión de desarrollo: 0.1.0-alpha.
 La arquitectura continúa evolucionando hacia un sistema
 generalizable, extensible y tecnológicamente independiente.
 
-LangGraph figura como dependencia en `requirements.txt`, pero la coordinación activa utiliza métodos explícitos de Python. Su integración operativa, la validación semántica, la identidad autenticada de agentes y los mecanismos avanzados de autorización, revocación y aislamiento forman parte del desarrollo posterior. Las llamadas directas a las herramientas web requieren un contexto de autorización explícito; se conserva la interfaz principal existente con `--allow-web`. El código Python arbitrario dentro del proceso aún puede emitir contextos o utilizar otras bibliotecas de red.
+LangGraph figura como dependencia en `requirements.txt`, pero la coordinación activa utiliza métodos explícitos de Python. Su integración operativa, la validación semántica, la identidad autenticada de agentes y los mecanismos de autorización, revocación y aislamiento fuera del proceso forman parte del desarrollo posterior. Las llamadas directas a las herramientas web requieren un contexto de autorización explícito; se conserva la interfaz principal existente con `--allow-web`. El código Python arbitrario dentro del proceso aún puede emitir contextos o utilizar otras bibliotecas de red.
 
 Los controles actuales no representan una garantía
 integral de seguridad ni una certificación para

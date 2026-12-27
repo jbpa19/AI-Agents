@@ -26,6 +26,9 @@ import main
 class TestSecurityAudit(unittest.TestCase):
 
     def setUp(self):
+        grants = patch("interfaces.web_authorization._active_grants", {})
+        grants.start()
+        self.addCleanup(grants.stop)
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)

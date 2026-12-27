@@ -141,6 +141,11 @@ def read_webpage(
     pool = None
     response = None
 
+    # Recheck after DNS resolution, before constructing the HTTP transport.
+    require_web_permission(
+        authorization, WebPermission.READ, stage=AuditStage.HTTP_READER
+    )
+
     try:
         timeout = urllib3.Timeout(
             connect=5,
