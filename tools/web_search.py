@@ -1,6 +1,6 @@
 from ddgs import DDGS
 from interfaces.web_authorization import (
-    WebAuthorization, WebPermission, require_web_permission,
+    AuditStage, WebAuthorization, WebPermission, require_web_permission,
 )
 
 
@@ -13,7 +13,9 @@ def search_web(
     título, URL y descripción de cada resultado.
     """
 
-    require_web_permission(authorization, WebPermission.SEARCH)
+    require_web_permission(
+        authorization, WebPermission.SEARCH, stage=AuditStage.SEARCH_TOOL
+    )
 
     try:
         with DDGS() as ddgs:

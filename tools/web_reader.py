@@ -5,7 +5,7 @@ import urllib3
 from bs4 import BeautifulSoup
 from urllib.parse import urlparse
 from interfaces.web_authorization import (
-    WebAuthorization, WebPermission, require_web_permission,
+    AuditStage, WebAuthorization, WebPermission, require_web_permission,
 )
 
 
@@ -17,7 +17,9 @@ def _resolve_safe_target(
     y devuelve una IP pública para conectar directamente.
     """
 
-    require_web_permission(authorization, WebPermission.READ)
+    require_web_permission(
+        authorization, WebPermission.READ, stage=AuditStage.DNS_READER
+    )
 
     try:
         parsed = urlparse(url)

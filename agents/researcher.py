@@ -3,7 +3,7 @@ from langchain_ollama import ChatOllama
 from tools.web_search import search_web
 from tools.web_reader import read_webpage
 from interfaces.web_authorization import (
-    WebAuthorization, WebPermission, require_web_permission,
+    AuditStage, WebAuthorization, WebPermission, require_web_permission,
 )
 
 
@@ -14,8 +14,12 @@ llm = ChatOllama(
 
 
 def research(topic: str, *, authorization: WebAuthorization | None = None):
-    require_web_permission(authorization, WebPermission.SEARCH)
-    require_web_permission(authorization, WebPermission.READ)
+    require_web_permission(
+        authorization, WebPermission.SEARCH, stage=AuditStage.RESEARCH_ENTRY
+    )
+    require_web_permission(
+        authorization, WebPermission.READ, stage=AuditStage.RESEARCH_ENTRY
+    )
 
     print("\n[INVESTIGADOR] Buscando información...")
     print("[INVESTIGADOR] Tema:", topic)
