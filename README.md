@@ -4,7 +4,7 @@
 
 ![Version](https://img.shields.io/badge/version-0.1.0--alpha-blue)
 ![Python](https://img.shields.io/badge/Python-3.14-blue)
-![Tests](https://img.shields.io/badge/tests-108%20passed-brightgreen)
+[![Automated tests](https://github.com/jbpa19/AI-Agents/actions/workflows/tests.yml/badge.svg)](https://github.com/jbpa19/AI-Agents/actions/workflows/tests.yml)
 ![Status](https://img.shields.io/badge/status-active%20development-orange)
 ![Inference](https://img.shields.io/badge/inference-local-green)
 
@@ -81,8 +81,8 @@ Prerequisites:
 - Ollama installed and running
 
 ```bash
-git clone https://github.com/jbpa19/AI-AGENTS.git
-cd AI-AGENTS
+git clone https://github.com/jbpa19/AI-Agents.git
+cd AI-Agents
 
 python3 -m venv .venv
 source .venv/bin/activate
@@ -136,7 +136,9 @@ python main.py combined \
 python -m unittest discover -s tests -v
 ```
 
-Latest verified result: 108 automated tests passed.
+Baseline: 108 automated tests passed locally on December 21, 2026.
+
+Continuous integration: [GitHub Actions](https://github.com/jbpa19/AI-Agents/actions/workflows/tests.yml) runs the suite on Ubuntu with Python 3.14 on pushes and pull requests to `main`, and can also be triggered manually. The first run on December 27, 2026 [passed all 108 tests](https://github.com/jbpa19/AI-Agents/actions/runs/52134626208). The suite does not require an active Ollama service or a model download; it does not establish live inference or live web research performance.
 
 ### Hardware demonstration
 
@@ -240,7 +242,7 @@ Earned Value Management (EVM).
 - Coordinación controlada de tareas.
 - Autorización explícita para investigación web desde la CLI.
 - Generación local de informes Markdown.
-- 108 pruebas automatizadas superadas.
+- 108 pruebas automatizadas superadas localmente y reproducidas en [GitHub Actions](https://github.com/jbpa19/AI-Agents/actions/runs/52134626208) el 27 de diciembre de 2026, con Ubuntu y Python 3.14. La automatización no sustituye las pruebas con inferencia real ni investigación web en vivo.
 
 ### Estado del proyecto
 
