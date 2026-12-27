@@ -148,6 +148,8 @@ The local audit change was validated on December 27, 2026: [166 automated tests 
 
 The temporary authorization change was validated on December 27, 2026: [186 automated tests passed](https://github.com/jbpa19/AI-Agents/actions/runs/52139549779), including 20 new tests for lease expiry, revocation, copied contexts, task isolation, capacity, and audit failure.
 
+The local identity attestation change was validated on December 27, 2026: [208 automated tests passed](https://github.com/jbpa19/AI-Agents/actions/runs/52140506677), including 22 new tests for signed identity issuance, forgery and copy rejection, role verification, single claim, expiry, revocation, audit metadata and coordinator cleanup.
+
 ### Hardware demonstration
 
 The integrated local analysis workflow was tested
@@ -270,6 +272,7 @@ Earned Value Management (EVM).
 - 108 pruebas originales superadas localmente y reproducidas en GitHub Actions; el conjunto ampliado de [131 pruebas automatizadas superadas](https://github.com/jbpa19/AI-Agents/actions/runs/52135663533) incluye 23 pruebas nuevas del lector web con DNS y transporte HTTP simulados (27 de diciembre de 2026, Ubuntu y Python 3.14). No se realizaron conexiones reales en esas pruebas ni se certifica la seguridad integral del sistema.
 - El cambio de autorización superó [147 pruebas automatizadas](https://github.com/jbpa19/AI-Agents/actions/runs/52137552299), incluidas 16 nuevas pruebas de permisos y propagación del contexto.
 - El registro de auditoría superó [166 pruebas automatizadas](https://github.com/jbpa19/AI-Agents/actions/runs/52138612938), incluidas 19 nuevas pruebas de privacidad, correlación, permisos del archivo y denegación ante fallos del registro.
+- La identidad verificable local superó [208 pruebas automatizadas](https://github.com/jbpa19/AI-Agents/actions/runs/52140506677), incluidas 22 nuevas pruebas de identidad, suplantación, reutilización y revocación.
 - La identidad verificable local vincula el rol y UUID de cada investigador con HMAC-SHA-256 y una clave efímera en memoria. Cada identidad solo puede usarse para una autorización, vence en un máximo de 900 segundos y se retira al finalizar. No equivale a identidad independiente ni aislamiento del sistema operativo.
 - Las autorizaciones temporales superaron [186 pruebas automatizadas](https://github.com/jbpa19/AI-Agents/actions/runs/52139549779), incluidas 20 nuevas pruebas de vencimiento, revocación, aislamiento entre tareas y fallos de auditoría.
 - Autorizaciones temporales y revocables por tarea: 300 segundos por defecto (cinco minutos), máximo 900 segundos para llamadores confiables, alcance de búsqueda/lectura, registro en memoria y revocación automática al finalizar o fallar la tarea del coordinador. Los contextos reconstruidos, vencidos o revocados se rechazan. El lector comprueba el permiso nuevamente después de DNS y antes de abrir el transporte HTTP. No se cancelan operaciones ya iniciadas ni se impide que código Python arbitrario utilice otros recursos.
