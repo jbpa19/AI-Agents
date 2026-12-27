@@ -97,8 +97,10 @@ class TestEVMSeccomp(unittest.TestCase):
     def test_filter_failure_prevents_task_processing(self):
         with patch.object(evm_worker, "apply_worker_limits"), \
              patch.object(evm_worker, "_load_calculator") as load, \
-             patch.object(evm_worker, "apply_worker_seccomp", side_effect=RuntimeError("failed")), \
+             patch.object(evm_worker, "_read_key", return_value=b"k"*32), \
+             patch.object(evm_worker, "apply_worker_seccomp", side_effect=RuntimeError("failed")) as activate, \
              patch.object(evm_worker, "_read_request") as read:
             self.assertEqual(evm_worker.main(), 2)
+            activate.assert_called_once()
             read.assert_not_called()
             load.return_value.assert_not_called()

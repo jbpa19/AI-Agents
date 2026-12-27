@@ -9,19 +9,23 @@ import unittest
 from unittest.mock import patch
 
 from tools import isolated_evm as broker
+from tools import evm_ipc as ipc
 from tools.project_kpi import calculate_evm
 
 VALUES = (80000, 70000, 75000, 100000)
+KEY = b'k' * 32
+SESSION = 'a' * 32
 
 
 @unittest.skipUnless(sys.platform == "linux", "Linux worker required")
 class TestIsolatedEVM(unittest.TestCase):
     def run_worker(self, payload):
-        return subprocess.run(
-            [sys.executable, "-I", "-S", "-B", str(broker.WORKER)],
-            input=payload, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            env={"LANG": "C.UTF-8"}, timeout=5, check=False,
-        )
+        return broker._spawn(payload, KEY)
+
+    def response(self, result, pid=None):
+        return ipc.seal(KEY, "response", {"version": ipc.VERSION, "task": ipc.TASK,
+            "session": SESSION, "parent_pid": os.getpid(), "pid": pid or os.getpid()+1,
+            "request_mac": "b"*64, "result": result})[0]
 
     def test_matches_deterministic_calculation(self):
         self.assertEqual(broker.calculate_evm_isolated(*VALUES), calculate_evm(*VALUES))
@@ -30,9 +34,10 @@ class TestIsolatedEVM(unittest.TestCase):
         self.assertEqual(broker.calculate_evm_isolated(*map(str, VALUES)), calculate_evm(*VALUES))
 
     def test_child_pid_is_different(self):
-        run = self.run_worker(broker._request(list(VALUES)))
-        self.assertEqual(run.returncode, 0)
-        self.assertNotEqual(json.loads(run.stdout)["pid"], os.getpid())
+        raw, tag = broker._request(list(VALUES), KEY, SESSION)
+        pid, output = self.run_worker(raw)
+        self.assertNotEqual(pid, os.getpid())
+        self.assertEqual(broker._decode(output, KEY, SESSION, pid, tag), calculate_evm(*VALUES))
 
     def test_invalid_evm_inputs(self):
         for values in ((0, 70, 75, 100), (80, 101, 75, 100), (True, 70, 75, 100)):
@@ -40,14 +45,14 @@ class TestIsolatedEVM(unittest.TestCase):
                 broker.calculate_evm_isolated(*values)
 
     def test_nonfinite_rejected_before_launch(self):
-        with patch.object(broker.subprocess, "run") as run:
+        with patch.object(broker.subprocess, "Popen") as run:
             for value in (float("nan"), float("inf"), float("-inf")):
                 with self.assertRaises(ValueError):
                     broker.calculate_evm_isolated(value, *VALUES[1:])
             run.assert_not_called()
 
     def test_oversized_and_nonprimitive_input(self):
-        with patch.object(broker.subprocess, "run") as run:
+        with patch.object(broker.subprocess, "Popen") as run:
             for value in ("x" * 129, 10**400, object()):
                 with self.assertRaises(ValueError):
                     broker.calculate_evm_isolated(value, *VALUES[1:])
@@ -55,9 +60,9 @@ class TestIsolatedEVM(unittest.TestCase):
 
     def test_unrecognized_worker_requests_denied(self):
         for data in (b"{}", b'{"version":1,"values":[1,2,3,4],"task":"shell"}',
-                     b'{"version":true,"values":[1,2,3,4]}', b"x" * 1025):
-            with self.subTest(data=data[:30]):
-                self.assertNotEqual(self.run_worker(data).returncode, 0)
+                     b'{"version":true,"values":[1,2,3,4]}', b"x" * (broker.MAX_REQUEST_BYTES + 1)):
+            with self.subTest(data=data[:30]), self.assertRaises(broker.WorkerUnavailableError):
+                self.run_worker(data)
 
     def test_worker_limits_and_no_new_privs(self):
         # Apply in a throwaway process, never in the test runner.
@@ -83,50 +88,53 @@ class TestIsolatedEVM(unittest.TestCase):
         self.assertEqual(limits["nnp"], 1)
 
     def test_broker_launch_uses_minimal_environment_and_temp_cwd(self):
-        real_run = subprocess.run
+        real_popen = subprocess.Popen
         with patch.dict(os.environ, {"AI_AGENTS_TEST_SECRET": "private"}):
-            with patch.object(broker.subprocess, "run", wraps=real_run) as run:
+            with patch.object(broker.subprocess, "Popen", wraps=real_popen) as launch:
                 broker.calculate_evm_isolated(*VALUES)
-                args, kwargs = run.call_args
-                self.assertEqual(args[0], [sys.executable, "-I", "-S", "-B", str(broker.WORKER)])
+                args, kwargs = launch.call_args
+                self.assertEqual(args[0][:-1], [sys.executable, "-I", "-S", "-B", str(broker.WORKER)])
+                self.assertEqual(kwargs["pass_fds"], (int(args[0][-1]),))
                 self.assertEqual(kwargs["env"], {"LANG": "C.UTF-8"})
                 self.assertFalse(kwargs["shell"])
                 self.assertTrue(kwargs["close_fds"])
                 self.assertTrue(kwargs["start_new_session"])
-                self.assertEqual(kwargs["timeout"], 5)
+                self.assertEqual(broker.WALL_TIMEOUT_SECONDS, 5)
                 self.assertFalse(Path(kwargs["cwd"]).exists())
 
     def test_timeout_fails_closed(self):
-        with patch.object(broker.subprocess, "run", side_effect=subprocess.TimeoutExpired("worker", 5)):
+        with patch.object(broker, "_spawn", side_effect=subprocess.TimeoutExpired("worker", 5)):
             with self.assertRaisesRegex(broker.WorkerUnavailableError, "Tiempo"):
                 broker.calculate_evm_isolated(*VALUES)
 
     def test_launch_error_does_not_relay_details(self):
-        with patch.object(broker.subprocess, "run", side_effect=OSError("PRIVATE")):
+        with patch.object(broker.subprocess, "Popen", side_effect=OSError("PRIVATE")):
             with self.assertRaises(broker.WorkerUnavailableError) as failure:
                 broker.calculate_evm_isolated(*VALUES)
             self.assertNotIn("PRIVATE", str(failure.exception))
 
     def test_nonzero_exit_fails_closed(self):
-        with patch.object(broker.subprocess, "run", return_value=subprocess.CompletedProcess([], 2)):
+        with patch.object(broker.subprocess, "Popen") as launch:
+            child = launch.return_value
+            child.returncode = 2
             with self.assertRaises(broker.WorkerUnavailableError):
                 broker.calculate_evm_isolated(*VALUES)
 
     def test_bad_worker_response_denied(self):
         for raw in (b"", b"not JSON", b"x" * 16385, b'{"version":1,"pid":1,"result":{}}'):
             with self.subTest(raw=raw[:30]), self.assertRaises(broker.WorkerUnavailableError):
-                broker._decode(raw)
+                broker._decode(raw, KEY, SESSION, os.getpid()+1, 'b'*64)
 
     def test_fake_same_process_response_denied(self):
-        payload = {"version":1, "pid":os.getpid(), "result":calculate_evm(*VALUES)}
+        payload = self.response(calculate_evm(*VALUES), os.getpid())
         with self.assertRaises(broker.WorkerUnavailableError):
-            broker._decode(json.dumps(payload).encode())
+            broker._decode(payload, KEY, SESSION, os.getpid(), 'b'*64)
 
     def test_nonfinite_worker_output_denied(self):
         result = calculate_evm(*VALUES)
         result["CPI"] = float("inf")
-        with self.assertRaises(broker.WorkerUnavailableError):
-            broker._decode(json.dumps({"version":1,"pid":os.getpid()+1,"result":result}).encode())
+        with self.assertRaises(ValueError):
+            self.response(result)
 
     def test_analyst_uses_isolated_worker(self):
         from agents import analyst

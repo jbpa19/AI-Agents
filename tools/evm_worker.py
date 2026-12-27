@@ -12,7 +12,7 @@ from pathlib import Path
 import resource
 import sys
 
-MAX_REQUEST_BYTES = 1024
+MAX_REQUEST_BYTES = 2048
 MAX_RESPONSE_BYTES = 16384
 PR_SET_NO_NEW_PRIVS = 38
 PR_GET_NO_NEW_PRIVS = 39
@@ -121,6 +121,35 @@ def _load_calculator():
     return module.calculate_evm
 
 
+def _load_protocol():
+    spec = importlib.util.spec_from_file_location(
+        "_evm_ipc", Path(__file__).resolve().with_name("evm_ipc.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _read_key():
+    # The descriptor number is not secret. No key appears in argv or env.
+    if len(sys.argv) != 2 or not sys.argv[1].isascii() or not sys.argv[1].isdigit():
+        raise ValueError("Missing session key descriptor.")
+    fd = int(sys.argv[1])
+    if fd < 3:
+        raise ValueError("Invalid session key descriptor.")
+    try:
+        key = bytearray()
+        while len(key) < 33:
+            chunk = os.read(fd, 33 - len(key))
+            if not chunk:
+                break
+            key.extend(chunk)
+        if len(key) != 32:
+            raise ValueError("Invalid session key.")
+        return bytes(key)
+    finally:
+        os.close(fd)
+
+
 def _read_request():
     raw = bytearray()
     while len(raw) <= MAX_REQUEST_BYTES:
@@ -143,31 +172,29 @@ def main():
     try:
         apply_worker_limits()
         calculate = _load_calculator()
-        # Initialize JSON codecs using trusted data before restricting I/O.
-        json.loads(json.dumps({"version": 1}).encode("utf-8"))
+        protocol = _load_protocol()
+        key = _read_key()
+        parent_pid = os.getppid()
+        # Initialize crypto and JSON before restricting I/O.
+        protocol.seal(key, "request", {"warmup": True})
         apply_worker_seccomp()
-        raw = _read_request()
-        if len(raw) > MAX_REQUEST_BYTES:
-            return 2
-        request = json.loads(raw)
-        if (type(request) is not dict or set(request) != {"version", "values"}
-                or type(request["version"]) is not int or request["version"] != 1
-                or type(request["values"]) is not list or len(request["values"]) != 4
-                or any(type(v) not in (int, float, str, bool, type(None))
-                       for v in request["values"])):
-            return 2
+        body, request_mac = protocol.open_message(
+            key, "request", _read_request(), MAX_REQUEST_BYTES)
+        values = protocol.validate_request(body, parent_pid)
+        response = {"version": protocol.VERSION, "task": protocol.TASK,
+                    "session": body["session"], "parent_pid": parent_pid,
+                    "pid": os.getpid(), "request_mac": request_mac}
         try:
-            result = calculate(*request["values"])
-            payload = {"version": 1, "pid": os.getpid(), "result": result}
+            response["result"] = calculate(*values)
         except ValueError:
-            payload = {"version": 1, "pid": os.getpid(), "error": "invalid_input"}
-        output = json.dumps(payload, allow_nan=False).encode("utf-8")
+            response["error"] = "invalid_input"
+        output, _ = protocol.seal(key, "response", response)
         if len(output) > MAX_RESPONSE_BYTES:
             return 2
         _write_response(output)
         return 0
     except Exception:
-        # Do not relay exception details or input values across the boundary.
+        # Do not relay exception details, input values or session secrets.
         return 2
 
 
