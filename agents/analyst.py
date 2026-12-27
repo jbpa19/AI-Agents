@@ -7,7 +7,8 @@ para interpretar los resultados.
 
 from interfaces.llm_provider import LLMProvider
 from providers.factory import create_llm_provider
-from tools.project_kpi import calculate_evm, print_evm_report
+from tools.project_kpi import print_evm_report
+from tools.isolated_evm import calculate_evm_isolated as calculate_evm
 import re
 import math
 from config import ANALYST_CONFIG
