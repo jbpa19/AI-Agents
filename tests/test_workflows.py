@@ -11,6 +11,11 @@ from interfaces.web_authorization import AgentIdentity, WebPermission
 
 class TestCoordinator(unittest.TestCase):
 
+    def setUp(self):
+        audit = patch("interfaces.web_authorization.record_decision")
+        audit.start()
+        self.addCleanup(audit.stop)
+
     def test_web_disabled_by_default(self):
         coordinator = Coordinator()
 

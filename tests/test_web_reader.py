@@ -28,6 +28,9 @@ def dns_record(ip, port=443):
 class TestWebReaderSecurity(unittest.TestCase):
 
     def setUp(self):
+        audit = patch("interfaces.web_authorization.record_decision")
+        audit.start()
+        self.addCleanup(audit.stop)
         self.authorization = grant_research_web(True)
         dns_patch = patch.object(web_reader.socket, "getaddrinfo")
         https_patch = patch.object(web_reader.urllib3, "HTTPSConnectionPool")

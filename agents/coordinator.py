@@ -29,9 +29,7 @@ class Coordinator:
         """Execute explicitly authorized web research."""
 
         if not self._allow_web:
-            raise PermissionError(
-                "La investigación web no está autorizada."
-            )
+            grant_research_web(False)  # records and raises
 
         if not isinstance(topic, str) or not topic.strip():
             raise ValueError("Tema de investigación inválido.")
@@ -50,9 +48,7 @@ class Coordinator:
         """Combine local analysis and authorized research."""
 
         if not self._allow_web:
-            raise PermissionError(
-                "La investigación web no está autorizada."
-            )
+            grant_research_web(False)  # records and raises
 
         analysis = self.analyze(pv, ev, ac, bac)
 

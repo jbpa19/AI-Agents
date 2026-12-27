@@ -8,6 +8,8 @@ import argparse
 import sys
 
 from agents.coordinator import Coordinator
+from interfaces.web_authorization import grant_research_web
+from interfaces.security_audit import AuditUnavailableError
 
 
 def main():
@@ -51,9 +53,12 @@ def main():
 
     if args.task in ("research", "combined"):
         if not args.allow_web:
-            parser.error(
-                "Web research requires --allow-web"
-            )
+            try:
+                grant_research_web(False)  # record the denied request
+            except AuditUnavailableError:
+                parser.error("Security audit unavailable; request denied")
+            except PermissionError:
+                parser.error("Web research requires --allow-web; request denied")
 
         if not args.topic or not args.topic.strip():
             parser.error("Research requires --topic")

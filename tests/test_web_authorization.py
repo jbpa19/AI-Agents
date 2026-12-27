@@ -19,6 +19,11 @@ URL = "https://example.test/article"
 
 class TestWebAuthorization(unittest.TestCase):
 
+    def setUp(self):
+        audit = patch("interfaces.web_authorization.record_decision")
+        audit.start()
+        self.addCleanup(audit.stop)
+
     def test_grant_requires_explicit_true(self):
         with self.assertRaises(PermissionError):
             grant_research_web(False)
