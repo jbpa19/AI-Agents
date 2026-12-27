@@ -140,7 +140,9 @@ Baseline: 108 automated tests passed locally on December 21, 2026.
 
 Continuous integration: [GitHub Actions](https://github.com/jbpa19/AI-Agents/actions/workflows/tests.yml) runs the suite on Ubuntu with Python 3.14 on pushes and pull requests to `main`, and can also be triggered manually. The first run on December 27, 2026 [passed all 108 tests](https://github.com/jbpa19/AI-Agents/actions/runs/52134626208). The suite does not require an active Ollama service or a model download; it does not establish live inference or live web research performance.
 
-Latest independently reproduced result (December 27, 2026): [131 automated tests passed](https://github.com/jbpa19/AI-Agents/actions/runs/52135663533), including 23 new offline web-reader security regression tests. DNS and HTTP transports are mocked to test address filtering, connection pinning, TLS configuration, redirects, response validation, size limits, and error handling without external connections. These tests do not verify live TLS or provide a complete security guarantee.
+Previous independently reproduced result (December 27, 2026): [131 automated tests passed](https://github.com/jbpa19/AI-Agents/actions/runs/52135663533), including 23 new offline web-reader security regression tests. DNS and HTTP transports are mocked to test address filtering, connection pinning, TLS configuration, redirects, response validation, size limits, and error handling without external connections. These tests do not verify live TLS or provide a complete security guarantee.
+
+The authorization change was validated on December 27, 2026: [147 automated tests passed](https://github.com/jbpa19/AI-Agents/actions/runs/52137552299), including 16 additional tests for default denial, independent permissions, identity labels, and authorized context propagation.
 
 ### Hardware demonstration
 
@@ -247,7 +249,8 @@ Earned Value Management (EVM).
 - Coordinación controlada de tareas.
 - Autorización explícita para investigación web desde la CLI hasta el agente investigador y las herramientas de búsqueda, lectura y resolución DNS. El contexto de permisos es inmutable, utiliza una etiqueta de identidad y separa búsqueda de lectura; no equivale a autenticación ni aislamiento del proceso.
 - Generación local de informes Markdown.
-- 108 pruebas originales superadas localmente y reproducidas en GitHub Actions; el conjunto ampliado de [131 pruebas automatizadas superadas](https://github.com/jbpa19/AI-Agents/actions/runs/52135663533) incluye 23 pruebas nuevas del lector web con DNS y transporte HTTP simulados (27 de diciembre de 2026, Ubuntu y Python 3.14). No se realizaron conexiones reales en las pruebas nuevas ni se certifica la seguridad integral del sistema.
+- 108 pruebas originales superadas localmente y reproducidas en GitHub Actions; el conjunto ampliado de [131 pruebas automatizadas superadas](https://github.com/jbpa19/AI-Agents/actions/runs/52135663533) incluye 23 pruebas nuevas del lector web con DNS y transporte HTTP simulados (27 de diciembre de 2026, Ubuntu y Python 3.14). No se realizaron conexiones reales en esas pruebas ni se certifica la seguridad integral del sistema.
+- El cambio de autorización superó [147 pruebas automatizadas](https://github.com/jbpa19/AI-Agents/actions/runs/52137552299), incluidas 16 nuevas pruebas de permisos y propagación del contexto.
 
 ### Estado del proyecto
 
