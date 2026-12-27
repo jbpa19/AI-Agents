@@ -2,6 +2,9 @@
 from langchain_ollama import ChatOllama
 from tools.web_search import search_web
 from tools.web_reader import read_webpage
+from interfaces.web_authorization import (
+    WebAuthorization, WebPermission, require_web_permission,
+)
 
 
 llm = ChatOllama(
@@ -10,12 +13,14 @@ llm = ChatOllama(
 )
 
 
-def research(topic: str):
+def research(topic: str, *, authorization: WebAuthorization | None = None):
+    require_web_permission(authorization, WebPermission.SEARCH)
+    require_web_permission(authorization, WebPermission.READ)
 
     print("\n[INVESTIGADOR] Buscando información...")
     print("[INVESTIGADOR] Tema:", topic)
 
-    results = search_web(topic, max_results=5)
+    results = search_web(topic, max_results=5, authorization=authorization)
 
     valid_results = [
         item for item in results
@@ -46,7 +51,8 @@ def research(topic: str):
 
         page = read_webpage(
             item["url"],
-            max_chars=4000
+            max_chars=4000,
+            authorization=authorization
         )
 
         if page.get("success"):
@@ -144,9 +150,4 @@ PÁGINAS INTENTADAS: {min(len(valid_results), 3)}
 
 
 if __name__ == "__main__":
-
-    topic = input("\n¿Qué deseas investigar? ")
-
-    report = research(topic)
-
-    print("\n" + report)
+    raise SystemExit("Use python main.py research --topic TOPIC --allow-web")

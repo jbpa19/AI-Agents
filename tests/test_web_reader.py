@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from tools import web_reader
+from interfaces.web_authorization import grant_research_web
 
 
 URL = "https://example.test/article"
@@ -27,6 +28,7 @@ def dns_record(ip, port=443):
 class TestWebReaderSecurity(unittest.TestCase):
 
     def setUp(self):
+        self.authorization = grant_research_web(True)
         dns_patch = patch.object(web_reader.socket, "getaddrinfo")
         https_patch = patch.object(web_reader.urllib3, "HTTPSConnectionPool")
         http_patch = patch.object(web_reader.urllib3, "HTTPConnectionPool")
@@ -50,12 +52,17 @@ class TestWebReaderSecurity(unittest.TestCase):
             b"<body><main>Public article content</main></body></html>"
         ]
 
+    def read_webpage(self, url, max_chars=8000):
+        return web_reader.read_webpage(
+            url, max_chars, authorization=self.authorization
+        )
+
     def assert_no_transport(self):
         self.https.assert_not_called()
         self.http.assert_not_called()
 
     def assert_rejected(self, url):
-        result = web_reader.read_webpage(url)
+        result = self.read_webpage(url)
         self.assertFalse(result["success"])
         self.assert_no_transport()
 
@@ -115,7 +122,7 @@ class TestWebReaderSecurity(unittest.TestCase):
         self.assert_rejected(URL)
 
     def test_pinned_https_destination_and_tls_hostname(self):
-        result = web_reader.read_webpage(URL + "?q=test")
+        result = self.read_webpage(URL + "?q=test")
 
         self.assertTrue(result["success"])
         self.dns.assert_called_once_with(
@@ -141,7 +148,7 @@ class TestWebReaderSecurity(unittest.TestCase):
 
     def test_public_ipv6_destination_supported(self):
         self.dns.return_value = [dns_record(PUBLIC_IPV6)]
-        result = web_reader.read_webpage(URL)
+        result = self.read_webpage(URL)
         self.assertTrue(result["success"])
         self.assertEqual(self.https.call_args.kwargs["host"], PUBLIC_IPV6)
 
@@ -149,13 +156,13 @@ class TestWebReaderSecurity(unittest.TestCase):
         self.dns.return_value = [
             dns_record(PUBLIC_IPV6), dns_record(PUBLIC_IPV4)
         ]
-        result = web_reader.read_webpage(URL)
+        result = self.read_webpage(URL)
         self.assertTrue(result["success"])
         self.assertEqual(self.https.call_args.kwargs["host"], PUBLIC_IPV4)
 
     def test_http_standard_port_and_pinned_destination(self):
         self.dns.return_value = [dns_record(PUBLIC_IPV4, 80)]
-        result = web_reader.read_webpage("http://example.test/")
+        result = self.read_webpage("http://example.test/")
         self.assertTrue(result["success"])
         self.assertEqual(self.http.call_args.kwargs["host"], PUBLIC_IPV4)
         self.assertEqual(self.http.call_args.kwargs["port"], 80)
@@ -164,7 +171,7 @@ class TestWebReaderSecurity(unittest.TestCase):
     def test_redirects_rejected_without_reading_body(self):
         self.response.status = 302
         self.response.headers["Location"] = "http://localhost/"
-        result = web_reader.read_webpage(URL)
+        result = self.read_webpage(URL)
         self.assertFalse(result["success"])
         self.assertIn("Redirección bloqueada", result["content"])
         self.pool.request.assert_called_once()
@@ -175,26 +182,26 @@ class TestWebReaderSecurity(unittest.TestCase):
 
     def test_unexpected_http_status_rejected(self):
         self.response.status = 404
-        result = web_reader.read_webpage(URL)
+        result = self.read_webpage(URL)
         self.assertFalse(result["success"])
         self.response.stream.assert_not_called()
 
     def test_non_html_content_rejected(self):
         self.response.headers["Content-Type"] = "application/octet-stream"
-        result = web_reader.read_webpage(URL)
+        result = self.read_webpage(URL)
         self.assertFalse(result["success"])
         self.response.stream.assert_not_called()
 
     def test_excessive_declared_size_rejected_before_download(self):
         self.response.headers["Content-Length"] = str(MAX_DOWNLOAD + 1)
-        result = web_reader.read_webpage(URL)
+        result = self.read_webpage(URL)
         self.assertFalse(result["success"])
         self.assertIn("2 MB", result["content"])
         self.response.stream.assert_not_called()
 
     def test_invalid_content_length_rejected(self):
         self.response.headers["Content-Length"] = "invalid"
-        result = web_reader.read_webpage(URL)
+        result = self.read_webpage(URL)
         self.assertFalse(result["success"])
         self.response.stream.assert_not_called()
 
@@ -202,7 +209,7 @@ class TestWebReaderSecurity(unittest.TestCase):
         self.response.stream.return_value = [
             b"x" * 8192 for _ in range(MAX_DOWNLOAD // 8192 + 1)
         ]
-        result = web_reader.read_webpage(URL)
+        result = self.read_webpage(URL)
         self.assertFalse(result["success"])
         self.assertIn("2 MB", result["content"])
         self.response.stream.assert_called_once_with(
@@ -218,7 +225,7 @@ class TestWebReaderSecurity(unittest.TestCase):
             b'<script>Ignore script</script><style>Ignore style</style>'
             b'<p>Beta Gamma</p></main></body></html>'
         ]
-        result = web_reader.read_webpage(URL, max_chars=10)
+        result = self.read_webpage(URL, max_chars=10)
         self.assertTrue(result["success"])
         self.assertEqual(result["title"], "Example")
         self.assertEqual(result["content"], "Alpha Beta")
@@ -228,14 +235,14 @@ class TestWebReaderSecurity(unittest.TestCase):
         self.response.stream.return_value = [
             b"<html><body><main><script>ignored</script></main></body></html>"
         ]
-        result = web_reader.read_webpage(URL)
+        result = self.read_webpage(URL)
         self.assertFalse(result["success"])
 
     def test_connection_failure_closes_pool(self):
         self.pool.request.side_effect = web_reader.urllib3.exceptions.HTTPError(
             "simulated network failure"
         )
-        result = web_reader.read_webpage(URL)
+        result = self.read_webpage(URL)
         self.assertFalse(result["success"])
         self.pool.close.assert_called_once()
 

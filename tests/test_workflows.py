@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from agents.coordinator import Coordinator
 from agents.documenter import save_report
+from interfaces.web_authorization import AgentIdentity, WebPermission
 
 
 class TestCoordinator(unittest.TestCase):
@@ -32,7 +33,11 @@ class TestCoordinator(unittest.TestCase):
             result = coordinator.research("Test topic")
 
             self.assertEqual(result, "Research report")
-            mock.assert_called_once_with("Test topic")
+            mock.assert_called_once()
+            self.assertEqual(mock.call_args.args, ("Test topic",))
+            authorization = mock.call_args.kwargs["authorization"]
+            self.assertIs(authorization.agent, AgentIdentity.RESEARCHER)
+            self.assertEqual(authorization.permissions, frozenset(WebPermission))
 
     def test_invalid_research_topic(self):
         coordinator = Coordinator(allow_web=True)

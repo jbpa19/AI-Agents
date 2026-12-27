@@ -1,11 +1,19 @@
 from ddgs import DDGS
+from interfaces.web_authorization import (
+    WebAuthorization, WebPermission, require_web_permission,
+)
 
 
-def search_web(query: str, max_results: int = 5):
+def search_web(
+    query: str, max_results: int = 5, *,
+    authorization: WebAuthorization | None = None,
+):
     """
     Busca información en Internet y devuelve
     título, URL y descripción de cada resultado.
     """
+
+    require_web_permission(authorization, WebPermission.SEARCH)
 
     try:
         with DDGS() as ddgs:
@@ -34,12 +42,4 @@ def search_web(query: str, max_results: int = 5):
 
 
 if __name__ == "__main__":
-    query = input("¿Qué deseas investigar? ")
-
-    results = search_web(query)
-
-    for number, result in enumerate(results, 1):
-        print(f"\nResultado {number}")
-        print("Título:", result["title"])
-        print("URL:", result["url"])
-        print("Descripción:", result["description"])
+    raise SystemExit("Use python main.py research --topic TOPIC --allow-web")
