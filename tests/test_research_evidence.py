@@ -138,7 +138,7 @@ class TestEvidenceReview(unittest.TestCase):
         with patch.object(researcher, "search_web", return_value=results), \
              patch.object(researcher, "read_webpage", side_effect=pages), \
              patch.object(researcher, "llm") as llm:
-            llm.invoke.return_value = response or SimpleNamespace(content="Report")
+            llm.invoke.return_value = response or SimpleNamespace(content='{"status":"insufficient","claims":[]}')
             report = researcher.research("test", authorization=self.authorization)
         return report, llm
 
