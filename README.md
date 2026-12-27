@@ -185,7 +185,7 @@ security certification.
 ### Current limitations
 
 - Deterministic rather than autonomous orchestration.
-- LangGraph integration remains planned.
+- LangGraph is pinned in `requirements.txt`, but active orchestration uses explicit Python coordinator methods; operational LangGraph integration remains planned.
 - Research agent provider abstraction remains pending.
 - Semantic validation is incomplete.
 - Output length and formatting are not fully enforced.
@@ -249,10 +249,7 @@ Versión de desarrollo: 0.1.0-alpha.
 La arquitectura continúa evolucionando hacia un sistema
 generalizable, extensible y tecnológicamente independiente.
 
-La integración de LangGraph, la validación semántica,
-la identidad de agentes y los mecanismos avanzados
-de autorización y seguridad forman parte del desarrollo
-posterior.
+LangGraph figura como dependencia en `requirements.txt`, pero la coordinación activa utiliza métodos explícitos de Python. Su integración operativa, la validación semántica, la identidad de agentes y los mecanismos avanzados de autorización y seguridad forman parte del desarrollo posterior.
 
 Los controles actuales no representan una garantía
 integral de seguridad ni una certificación para
