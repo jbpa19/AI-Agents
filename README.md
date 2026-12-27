@@ -144,6 +144,8 @@ Previous independently reproduced result (December 27, 2026): [131 automated tes
 
 The authorization change was validated on December 27, 2026: [147 automated tests passed](https://github.com/jbpa19/AI-Agents/actions/runs/52137552299), including 16 additional tests for default denial, independent permissions, identity labels, and authorized context propagation.
 
+The local audit change was validated on December 27, 2026: [166 automated tests passed](https://github.com/jbpa19/AI-Agents/actions/runs/52138612938), including 19 new tests for audit metadata, correlation, privacy, private file permissions, unsafe-path rejection and fail-closed enforcement.
+
 ### Hardware demonstration
 
 The integrated local analysis workflow was tested
@@ -257,6 +259,7 @@ Earned Value Management (EVM).
 - Generación local de informes Markdown.
 - 108 pruebas originales superadas localmente y reproducidas en GitHub Actions; el conjunto ampliado de [131 pruebas automatizadas superadas](https://github.com/jbpa19/AI-Agents/actions/runs/52135663533) incluye 23 pruebas nuevas del lector web con DNS y transporte HTTP simulados (27 de diciembre de 2026, Ubuntu y Python 3.14). No se realizaron conexiones reales en esas pruebas ni se certifica la seguridad integral del sistema.
 - El cambio de autorización superó [147 pruebas automatizadas](https://github.com/jbpa19/AI-Agents/actions/runs/52137552299), incluidas 16 nuevas pruebas de permisos y propagación del contexto.
+- El registro de auditoría superó [166 pruebas automatizadas](https://github.com/jbpa19/AI-Agents/actions/runs/52138612938), incluidas 19 nuevas pruebas de privacidad, correlación, permisos del archivo y denegación ante fallos del registro.
 - Registro local de decisiones de autorización en `logs/security_audit.jsonl`, excluido de Git. Guarda hora UTC, identificador de correlación, identidad declarada, permiso, etapa, decisión y motivo fijo; no guarda consultas, URL, credenciales, informes ni respuestas del modelo. Si no se puede registrar una decisión, se deniega el acceso web. El archivo local tiene permisos 0600 y no equivale a un registro cifrado, inmutable o de todo el sistema; rotación y retención quedan pendientes.
 
 ### Estado del proyecto
