@@ -69,7 +69,7 @@ def calculate_evm_isolated(planned_value, earned_value, actual_cost, budget_at_c
     """Run only the fixed EVM task, without passing model data or secrets.
 
     Failure is closed: no in-process fallback. The existing LLM remains
-    in the caller; this is process separation, not a hostile-code sandbox.
+    in the caller; only the EVM calculation phase is syscall-confined.
     """
     raw = _request([planned_value, earned_value, actual_cost, budget_at_completion])
     if sys.platform != "linux":
@@ -86,7 +86,7 @@ def calculate_evm_isolated(planned_value, earned_value, actual_cost, budget_at_c
                     timeout=WALL_TIMEOUT_SECONDS, check=False,
                 )
                 if completed.returncode != 0:
-                    raise WorkerUnavailableError("El trabajador EVM no completó la tarea.")
+                    raise WorkerUnavailableError("El trabajador EVM no completó la tarea (compruebe Linux y libseccomp2).")
                 out.seek(0)
                 result = _decode(out.read(MAX_RESPONSE_BYTES + 1))
     except subprocess.TimeoutExpired:
