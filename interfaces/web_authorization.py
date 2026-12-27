@@ -1,7 +1,7 @@
 """Application-level authorization for external web tools.
 
-This is a cooperative in-process policy, not OS-level isolation or
-authenticated agent identity. Only trusted orchestration code should issue
+This is a cooperative in-process policy with ephemeral agent attestations,
+not independent OS-level isolation or workload authentication. Only trusted orchestration code should issue
 contexts; model output and scraped pages must never be used to issue them.
 """
 
@@ -13,13 +13,10 @@ from time import monotonic
 from uuid import UUID, uuid4
 
 from interfaces.security_audit import record_decision
-
-
-class AgentIdentity(Enum):
-    RESEARCHER = "researcher"
-    ANALYST = "analyst"
-    DOCUMENTER = "documenter"
-    COORDINATOR = "coordinator"
+from interfaces.agent_identity import (
+    AgentIdentity, AgentCredential, claim_agent_identity,
+    verify_agent_identity, retire_agent_identity,
+)
 
 
 class WebPermission(Enum):
@@ -34,6 +31,7 @@ class WebAuthorization:
     agent: AgentIdentity
     permissions: frozenset[WebPermission]
     request_id: UUID = field(default_factory=uuid4)
+    credential: AgentCredential | None = field(default=None, repr=False)
 
     def __post_init__(self):
         if type(self.agent) is not AgentIdentity:
@@ -88,6 +86,7 @@ def grant_research_web(
     *,
     ttl_seconds: int = DEFAULT_WEB_TTL_SECONDS,
     permissions: frozenset[WebPermission] = _ALL_WEB_PERMISSIONS,
+    identity: AgentCredential | None = None,
 ) -> WebAuthorization:
     """Issue a bounded, scoped lease from a trusted explicit approval flag."""
     if type(allow_web) is not bool:
@@ -109,22 +108,45 @@ def grant_research_web(
                         stage="grant", decision="denied", reason="invalid_lease")
         raise ValueError("Invalid web lease duration or scope.")
 
-    context = WebAuthorization(agent=AgentIdentity.RESEARCHER, permissions=permissions)
+    verified = verify_agent_identity(identity)
+    if not verified or identity.role is not AgentIdentity.RESEARCHER:
+        record_decision(event="grant", agent=identity.role.value if verified else "unknown",
+                        permission="web:grant", stage="grant", decision="denied",
+                        reason="wrong_agent" if verified else "identity_unverified",
+                        identity_verified=verified,
+                        agent_instance_id=identity.instance_id if verified else None)
+        raise PermissionError("Identidad del agente no autorizada.")
+    context = WebAuthorization(agent=identity.role, permissions=permissions, credential=identity)
     with _grant_lock:
         now = monotonic()
         for request_id, lease in list(_active_grants.items()):
             if now >= lease.expires_at:
                 del _active_grants[request_id]
+                retire_agent_identity(lease.context.credential)
         if len(_active_grants) >= MAX_ACTIVE_GRANTS:
             record_decision(event="grant", agent=context.agent.value,
                             permission="web:grant", stage="grant",
                             decision="denied", reason="capacity_limit",
-                            request_id=context.request_id)
+                            request_id=context.request_id, identity_verified=True,
+                            agent_instance_id=identity.instance_id)
             raise PermissionError("Límite de autorizaciones activas.")
-        record_decision(event="grant", agent=context.agent.value, permission="web:grant",
-                        stage="grant", decision="allowed", reason="explicit_approval",
-                        request_id=context.request_id, ttl_seconds=ttl_seconds)
-        _active_grants[context.request_id] = _Lease(context, monotonic() + ttl_seconds)
+        if not claim_agent_identity(identity):
+            verified = verify_agent_identity(identity)
+            record_decision(event="grant", agent=identity.role.value,
+                            permission="web:grant", stage="grant", decision="denied",
+                            reason="identity_already_claimed" if verified else "identity_unverified",
+                            request_id=context.request_id, identity_verified=verified,
+                            agent_instance_id=identity.instance_id if verified else None)
+            raise PermissionError("Identidad no disponible para una nueva tarea.")
+        try:
+            record_decision(event="grant", agent=context.agent.value, permission="web:grant",
+                            stage="grant", decision="allowed", reason="explicit_approval",
+                            request_id=context.request_id, ttl_seconds=ttl_seconds,
+                            identity_verified=True, agent_instance_id=identity.instance_id)
+            _active_grants[context.request_id] = _Lease(context, monotonic() + ttl_seconds)
+        except BaseException:
+            retire_agent_identity(identity)
+            raise
     return context
 
 
@@ -136,13 +158,16 @@ def revoke_web_authorization(authorization: WebAuthorization | None) -> bool:
     with _grant_lock:
         lease = _active_grants.get(request_id)
         revoked = lease is not None and lease.context is authorization
+        verified = revoked and verify_agent_identity(authorization.credential)
         if revoked:
             del _active_grants[request_id]
+            retire_agent_identity(authorization.credential)
         record_decision(
             event="revoke", agent=agent, permission="web:revoke", stage="revoke",
             decision="allowed" if revoked else "denied",
             reason="grant_revoked" if revoked else "inactive_grant",
-            request_id=request_id,
+            request_id=request_id, identity_verified=verified,
+            agent_instance_id=authorization.credential.instance_id if verified else None,
         )
         return revoked
 
@@ -161,6 +186,7 @@ def require_web_permission(
     request_id = authorization.request_id if valid_context else None
 
     with _grant_lock:
+        verified = False
         if not valid_context:
             reason = "invalid_context"
         elif not valid_permission:
@@ -177,8 +203,14 @@ def require_web_permission(
                 reason = "inactive_grant"
             elif monotonic() >= lease.expires_at:
                 del _active_grants[request_id]
+                retire_agent_identity(authorization.credential)
                 reason = "expired_grant"
+            elif not verify_agent_identity(authorization.credential) or authorization.credential.role is not authorization.agent:
+                del _active_grants[request_id]
+                retire_agent_identity(authorization.credential)
+                reason = "identity_unverified"
             else:
+                verified = True
                 reason = "scope_granted"
 
         allowed = reason == "scope_granted"
@@ -187,7 +219,8 @@ def require_web_permission(
             permission=permission.value if valid_permission else "unknown",
             stage=stage.value if valid_stage else "unknown",
             decision="allowed" if allowed else "denied",
-            reason=reason, request_id=request_id,
+            reason=reason, request_id=request_id, identity_verified=verified,
+            agent_instance_id=authorization.credential.instance_id if verified else None,
         )
         if not allowed:
             raise PermissionError("Operación web no autorizada.")

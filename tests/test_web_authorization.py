@@ -17,9 +17,21 @@ from tools import web_reader, web_search
 URL = "https://example.test/article"
 
 
+from interfaces.agent_identity import issue_agent_identity
+
+
+def grant_for_test(allow_web, **kwargs):
+    if allow_web is True:
+        kwargs.setdefault("identity", issue_agent_identity(AgentIdentity.RESEARCHER))
+    return grant_research_web(allow_web, **kwargs)
+
+
 class TestWebAuthorization(unittest.TestCase):
 
     def setUp(self):
+        identities = patch("interfaces.agent_identity._issued", {})
+        identities.start()
+        self.addCleanup(identities.stop)
         grants = patch("interfaces.web_authorization._active_grants", {})
         grants.start()
         self.addCleanup(grants.stop)
@@ -29,16 +41,16 @@ class TestWebAuthorization(unittest.TestCase):
 
     def test_grant_requires_explicit_true(self):
         with self.assertRaises(PermissionError):
-            grant_research_web(False)
+            grant_for_test(False)
 
     def test_grant_rejects_non_boolean(self):
         for value in (1, "yes", None):
             with self.subTest(value=value):
                 with self.assertRaises(TypeError):
-                    grant_research_web(value)
+                    grant_for_test(value)
 
     def test_research_context_is_immutable(self):
-        context = grant_research_web(True)
+        context = grant_for_test(True)
         self.assertIs(context.agent, AgentIdentity.RESEARCHER)
         self.assertEqual(context.permissions, frozenset(WebPermission))
         with self.assertRaises(FrozenInstanceError):
@@ -69,7 +81,7 @@ class TestWebAuthorization(unittest.TestCase):
                     require_web_permission(context, WebPermission.READ)
 
     def test_scopes_are_independent(self):
-        context = grant_research_web(
+        context = grant_for_test(
             True, permissions=frozenset({WebPermission.SEARCH})
         )
         require_web_permission(context, WebPermission.SEARCH)
@@ -95,7 +107,7 @@ class TestWebAuthorization(unittest.TestCase):
             pool.assert_not_called()
 
     def test_partial_context_cannot_read(self):
-        context = grant_research_web(
+        context = grant_for_test(
             True, permissions=frozenset({WebPermission.SEARCH})
         )
         with patch.object(web_reader.socket, "getaddrinfo") as dns:
@@ -106,7 +118,7 @@ class TestWebAuthorization(unittest.TestCase):
             dns.assert_not_called()
 
     def test_read_only_context_cannot_search(self):
-        context = grant_research_web(
+        context = grant_for_test(
             True, permissions=frozenset({WebPermission.READ})
         )
         with patch.object(web_search, "DDGS") as ddgs:
@@ -115,7 +127,7 @@ class TestWebAuthorization(unittest.TestCase):
             ddgs.assert_not_called()
 
     def test_authorized_search_executes_mock_service(self):
-        context = grant_research_web(True)
+        context = grant_for_test(True)
         with patch.object(web_search, "DDGS") as ddgs:
             service = ddgs.return_value.__enter__.return_value
             service.text.return_value = [
@@ -136,7 +148,7 @@ class TestWebAuthorization(unittest.TestCase):
             llm.invoke.assert_not_called()
 
     def test_partial_agent_context_denied_before_search(self):
-        context = grant_research_web(
+        context = grant_for_test(
             True, permissions=frozenset({WebPermission.SEARCH})
         )
         with patch.object(researcher, "search_web") as search:

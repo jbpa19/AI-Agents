@@ -25,7 +25,7 @@ _ALLOWED = {
                          "scope_granted", "invalid_context", "invalid_permission",
                          "invalid_stage", "wrong_agent", "missing_scope",
                          "invalid_lease", "inactive_grant", "expired_grant",
-                         "grant_revoked", "capacity_limit"}),
+                         "grant_revoked", "capacity_limit", "identity_unverified", "identity_already_claimed"}),
 }
 
 
@@ -36,7 +36,9 @@ class AuditUnavailableError(PermissionError):
 def record_decision(*, event: str, agent: str, permission: str,
                     stage: str, decision: str, reason: str,
                     request_id: UUID | None = None,
-                    ttl_seconds: int | None = None) -> None:
+                    ttl_seconds: int | None = None,
+                    identity_verified: bool | None = None,
+                    agent_instance_id: UUID | None = None) -> None:
     """Append one validated record to a private, local regular file."""
     fields = dict(event=event, agent=agent, permission=permission,
                   stage=stage, decision=decision, reason=reason)
@@ -50,6 +52,12 @@ def record_decision(*, event: str, agent: str, permission: str,
         or event != "grant" or decision != "allowed"
     ):
         raise ValueError("Invalid audit lease duration.")
+    if identity_verified is not None and type(identity_verified) is not bool:
+        raise ValueError("Invalid identity verification flag.")
+    if agent_instance_id is not None and (
+        type(agent_instance_id) is not UUID or identity_verified is not True
+    ):
+        raise ValueError("Invalid verified identity metadata.")
 
     record = {
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
@@ -58,6 +66,10 @@ def record_decision(*, event: str, agent: str, permission: str,
     }
     if ttl_seconds is not None:
         record["ttl_seconds"] = ttl_seconds
+    if identity_verified is not None:
+        record["identity_verified"] = identity_verified
+    if agent_instance_id is not None:
+        record["agent_instance_id"] = str(agent_instance_id)
     data = (json.dumps(record, separators=(",", ":")) + "\n").encode("utf-8")
 
     directory_fd = None

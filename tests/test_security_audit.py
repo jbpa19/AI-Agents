@@ -23,9 +23,21 @@ from tools import web_reader, web_search
 import main
 
 
+from interfaces.agent_identity import issue_agent_identity
+
+
+def grant_for_test(allow_web, **kwargs):
+    if allow_web is True:
+        kwargs.setdefault("identity", issue_agent_identity(AgentIdentity.RESEARCHER))
+    return grant_research_web(allow_web, **kwargs)
+
+
 class TestSecurityAudit(unittest.TestCase):
 
     def setUp(self):
+        identities = patch("interfaces.agent_identity._issued", {})
+        identities.start()
+        self.addCleanup(identities.stop)
         grants = patch("interfaces.web_authorization._active_grants", {})
         grants.start()
         self.addCleanup(grants.stop)
@@ -43,7 +55,7 @@ class TestSecurityAudit(unittest.TestCase):
                 self.log.read_text(encoding="utf-8").splitlines()]
 
     def test_grant_records_allowed_with_request_id(self):
-        context = grant_research_web(True)
+        context = grant_for_test(True)
         row, = self.records()
         self.assertEqual(row["event"], "grant")
         self.assertEqual(row["agent"], "researcher")
@@ -55,7 +67,7 @@ class TestSecurityAudit(unittest.TestCase):
 
     def test_denied_grant_records_missing_approval(self):
         with self.assertRaises(PermissionError):
-            grant_research_web(False)
+            grant_for_test(False)
         row, = self.records()
         self.assertEqual(row["reason"], "approval_missing")
         self.assertEqual(row["decision"], "denied")
@@ -63,13 +75,13 @@ class TestSecurityAudit(unittest.TestCase):
 
     def test_invalid_approval_never_records_argument(self):
         with self.assertRaises(TypeError):
-            grant_research_web("PRIVATE-APPROVAL")
+            grant_for_test("PRIVATE-APPROVAL")
         row, = self.records()
         self.assertEqual(row["reason"], "invalid_approval")
         self.assertNotIn("PRIVATE-APPROVAL", self.log.read_text())
 
     def test_correlated_checks_append_without_overwriting(self):
-        context = grant_research_web(True)
+        context = grant_for_test(True)
         require_web_permission(context, WebPermission.SEARCH,
                                stage=AuditStage.SEARCH_TOOL)
         require_web_permission(context, WebPermission.READ,
@@ -83,7 +95,7 @@ class TestSecurityAudit(unittest.TestCase):
                          ["web:grant", "web:search", "web:read"])
 
     def test_permissions_and_private_file_mode(self):
-        grant_research_web(True)
+        grant_for_test(True)
         self.assertEqual(stat.S_IMODE(self.log.stat().st_mode), 0o600)
         self.assertEqual(stat.S_IMODE(self.directory.stat().st_mode), 0o700)
 
@@ -104,7 +116,7 @@ class TestSecurityAudit(unittest.TestCase):
         self.assertNotIn("SECRET", self.log.read_text())
 
     def test_authorized_search_does_not_log_query_or_results(self):
-        context = grant_research_web(True)
+        context = grant_for_test(True)
         with patch.object(web_search, "DDGS") as ddgs:
             service = ddgs.return_value.__enter__.return_value
             service.text.return_value = [
@@ -130,7 +142,7 @@ class TestSecurityAudit(unittest.TestCase):
         self.assertEqual([r["agent"] for r in rows], ["analyst", "researcher"])
 
     def test_invalid_permission_and_stage_are_not_logged_verbatim(self):
-        context = grant_research_web(True)
+        context = grant_for_test(True)
         with self.assertRaises(PermissionError):
             require_web_permission(context, "PRIVATE-PERMISSION")
         with self.assertRaises(PermissionError):
@@ -152,11 +164,11 @@ class TestSecurityAudit(unittest.TestCase):
         with patch.object(security_audit.os, "open",
                           side_effect=OSError("PRIVATE-PATH")):
             with self.assertRaises(AuditUnavailableError) as error:
-                grant_research_web(True)
+                grant_for_test(True)
         self.assertNotIn("PRIVATE-PATH", str(error.exception))
 
     def test_audit_failure_blocks_authorized_search_before_transport(self):
-        context = grant_research_web(True)
+        context = grant_for_test(True)
         with patch.object(security_audit.os, "open", side_effect=OSError), \
              patch.object(web_search, "DDGS") as ddgs:
             with self.assertRaises(AuditUnavailableError):
@@ -164,7 +176,7 @@ class TestSecurityAudit(unittest.TestCase):
             ddgs.assert_not_called()
 
     def test_audit_failure_blocks_authorized_reader_before_dns(self):
-        context = grant_research_web(True)
+        context = grant_for_test(True)
         with patch.object(security_audit.os, "open", side_effect=OSError), \
              patch.object(web_reader.socket, "getaddrinfo") as dns:
             with self.assertRaises(AuditUnavailableError):
@@ -179,11 +191,11 @@ class TestSecurityAudit(unittest.TestCase):
             ddgs.assert_not_called()
 
     def test_unsafe_existing_file_mode_rejected(self):
-        grant_research_web(True)
+        grant_for_test(True)
         previous = self.log.read_bytes()
         self.log.chmod(0o644)
         with self.assertRaises(AuditUnavailableError):
-            grant_research_web(True)
+            grant_for_test(True)
         self.assertEqual(self.log.read_bytes(), previous)
 
     def test_symlink_log_file_rejected(self):
@@ -192,7 +204,7 @@ class TestSecurityAudit(unittest.TestCase):
         target.write_text("unchanged")
         self.log.symlink_to(target)
         with self.assertRaises(AuditUnavailableError):
-            grant_research_web(True)
+            grant_for_test(True)
         self.assertEqual(target.read_text(), "unchanged")
 
     def test_symlink_log_directory_rejected(self):
@@ -200,7 +212,7 @@ class TestSecurityAudit(unittest.TestCase):
         target.mkdir(mode=0o700)
         self.directory.symlink_to(target, target_is_directory=True)
         with self.assertRaises(AuditUnavailableError):
-            grant_research_web(True)
+            grant_for_test(True)
         self.assertFalse((target / security_audit.AUDIT_FILENAME).exists())
 
     def test_denied_coordinator_research_and_combined_recorded(self):

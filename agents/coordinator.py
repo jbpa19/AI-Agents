@@ -7,6 +7,7 @@ authorized by the caller.
 
 from agents.documenter import save_report
 from interfaces.web_authorization import grant_research_web, revoke_web_authorization
+from interfaces.agent_identity import AgentIdentity, issue_agent_identity, retire_agent_identity
 
 
 class Coordinator:
@@ -41,11 +42,15 @@ class Coordinator:
 
         from agents.researcher import research
 
-        authorization = grant_research_web(self._allow_web)
+        identity = issue_agent_identity(AgentIdentity.RESEARCHER)
         try:
-            return research(topic.strip(), authorization=authorization)
+            authorization = grant_research_web(self._allow_web, identity=identity)
+            try:
+                return research(topic.strip(), authorization=authorization)
+            finally:
+                revoke_web_authorization(authorization)
         finally:
-            revoke_web_authorization(authorization)
+            retire_agent_identity(identity)
 
     def combined(self, pv, ev, ac, bac, topic: str) -> str:
         """Combine local analysis and authorized research."""

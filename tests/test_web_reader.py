@@ -25,16 +25,28 @@ def dns_record(ip, port=443):
     return (family, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", address)
 
 
+from interfaces.agent_identity import issue_agent_identity, AgentIdentity
+
+
+def grant_for_test(allow_web, **kwargs):
+    if allow_web is True:
+        kwargs.setdefault("identity", issue_agent_identity(AgentIdentity.RESEARCHER))
+    return grant_research_web(allow_web, **kwargs)
+
+
 class TestWebReaderSecurity(unittest.TestCase):
 
     def setUp(self):
+        identities = patch("interfaces.agent_identity._issued", {})
+        identities.start()
+        self.addCleanup(identities.stop)
         grants = patch("interfaces.web_authorization._active_grants", {})
         grants.start()
         self.addCleanup(grants.stop)
         audit = patch("interfaces.web_authorization.record_decision")
         audit.start()
         self.addCleanup(audit.stop)
-        self.authorization = grant_research_web(True)
+        self.authorization = grant_for_test(True)
         dns_patch = patch.object(web_reader.socket, "getaddrinfo")
         https_patch = patch.object(web_reader.urllib3, "HTTPSConnectionPool")
         http_patch = patch.object(web_reader.urllib3, "HTTPConnectionPool")
