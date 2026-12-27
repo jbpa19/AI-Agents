@@ -140,6 +140,8 @@ Baseline: 108 automated tests passed locally on December 21, 2026.
 
 Continuous integration: [GitHub Actions](https://github.com/jbpa19/AI-Agents/actions/workflows/tests.yml) runs the suite on Ubuntu with Python 3.14 on pushes and pull requests to `main`, and can also be triggered manually. The first run on December 27, 2026 [passed all 108 tests](https://github.com/jbpa19/AI-Agents/actions/runs/52134626208). The suite does not require an active Ollama service or a model download; it does not establish live inference or live web research performance.
 
+Latest independently reproduced result (December 27, 2026): [131 automated tests passed](https://github.com/jbpa19/AI-Agents/actions/runs/52135663533), including 23 new offline web-reader security regression tests. DNS and HTTP transports are mocked to test address filtering, connection pinning, TLS configuration, redirects, response validation, size limits, and error handling without external connections. These tests do not verify live TLS or provide a complete security guarantee.
+
 ### Hardware demonstration
 
 The integrated local analysis workflow was tested
@@ -175,7 +177,7 @@ Current controls include:
 
 - Explicit web authorization through the CLI and coordinator.
 - Deterministic validation of selected LLM output constraints.
-- Web reader restrictions on local and private destinations.
+- Web reader restrictions on local and private destinations, with offline regression tests covering DNS results and connection policy.
 - Local report storage.
 - Exclusion of operational data and backups from Git.
 - Preservation of objective analysis when LLM inference fails.
@@ -242,7 +244,7 @@ Earned Value Management (EVM).
 - Coordinación controlada de tareas.
 - Autorización explícita para investigación web desde la CLI.
 - Generación local de informes Markdown.
-- 108 pruebas automatizadas superadas localmente y reproducidas en [GitHub Actions](https://github.com/jbpa19/AI-Agents/actions/runs/52134626208) el 27 de diciembre de 2026, con Ubuntu y Python 3.14. La automatización no sustituye las pruebas con inferencia real ni investigación web en vivo.
+- 108 pruebas originales superadas localmente y reproducidas en GitHub Actions; el conjunto ampliado de [131 pruebas automatizadas superadas](https://github.com/jbpa19/AI-Agents/actions/runs/52135663533) incluye 23 pruebas nuevas del lector web con DNS y transporte HTTP simulados (27 de diciembre de 2026, Ubuntu y Python 3.14). No se realizaron conexiones reales en las pruebas nuevas ni se certifica la seguridad integral del sistema.
 
 ### Estado del proyecto
 
