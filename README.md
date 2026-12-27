@@ -35,7 +35,7 @@ analysis using Earned Value Management (EVM).
 - Deterministic EVM calculations.
 - Independent response validation.
 - Controlled multi-agent orchestration.
-- Explicit web authorization through the main interface.
+- Explicit web authorization from the CLI through the research agent to web tools.
 - Local Markdown report generation.
 - Automated regression and integration testing.
 
@@ -175,7 +175,8 @@ The project follows a local-first design philosophy.
 
 Current controls include:
 
-- Explicit web authorization through the CLI and coordinator.
+- Explicit web authorization through the CLI and coordinator, propagated to the research agent and enforced by the search tool, reader and DNS validation helper before external operations.
+- Immutable authorization context with a researcher identity label and distinct search/read scopes. Missing, invalid or insufficient contexts are denied. Only trusted orchestration code should issue contexts; they are not authenticated credentials.
 - Deterministic validation of selected LLM output constraints.
 - Web reader restrictions on local and private destinations, with offline regression tests covering DNS results and connection policy.
 - Local report storage.
@@ -186,6 +187,8 @@ These controls are preliminary. They do not constitute
 a complete security boundary or production-grade
 security certification.
 
+The normal invocation remains `python main.py research --topic "Example" --allow-web`. Direct Python calls to `research`, `search_web`, `read_webpage` and `is_safe_url` now require a valid explicit authorization context appropriate to the operation. Use the main CLI rather than running the individual modules as scripts. The policy does not prevent arbitrary Python code in the same process from creating a context or accessing the network by other means.
+
 ### Current limitations
 
 - Deterministic rather than autonomous orchestration.
@@ -193,7 +196,7 @@ security certification.
 - Research agent provider abstraction remains pending.
 - Semantic validation is incomplete.
 - Output length and formatting are not fully enforced.
-- Direct agent invocation can bypass coordinator permissions.
+- Direct calls to the supported research agent and web tools are denied without explicit authorization; in-process code is still trusted and can construct contexts or use other network libraries.
 - Advanced identity, authorization, and isolation controls
   remain under development.
 - Installation on independent hardware is not yet verified.
@@ -206,7 +209,7 @@ security certification.
 - Structured task and response contracts.
 - LangGraph orchestration.
 - Semantic and contextual validation.
-- Agent identity and authorization.
+- Authenticated agent identity, scoped delegation, revocation and enforcement outside the Python process.
 - Controlled tool execution.
 - Auditability and security policy enforcement.
 - Educational and enterprise applications.
@@ -242,7 +245,7 @@ Earned Value Management (EVM).
 - Cálculos deterministas de indicadores EVM.
 - Validación independiente de respuestas.
 - Coordinación controlada de tareas.
-- Autorización explícita para investigación web desde la CLI.
+- Autorización explícita para investigación web desde la CLI hasta el agente investigador y las herramientas de búsqueda, lectura y resolución DNS. El contexto de permisos es inmutable, utiliza una etiqueta de identidad y separa búsqueda de lectura; no equivale a autenticación ni aislamiento del proceso.
 - Generación local de informes Markdown.
 - 108 pruebas originales superadas localmente y reproducidas en GitHub Actions; el conjunto ampliado de [131 pruebas automatizadas superadas](https://github.com/jbpa19/AI-Agents/actions/runs/52135663533) incluye 23 pruebas nuevas del lector web con DNS y transporte HTTP simulados (27 de diciembre de 2026, Ubuntu y Python 3.14). No se realizaron conexiones reales en las pruebas nuevas ni se certifica la seguridad integral del sistema.
 
@@ -253,7 +256,7 @@ Versión de desarrollo: 0.1.0-alpha.
 La arquitectura continúa evolucionando hacia un sistema
 generalizable, extensible y tecnológicamente independiente.
 
-LangGraph figura como dependencia en `requirements.txt`, pero la coordinación activa utiliza métodos explícitos de Python. Su integración operativa, la validación semántica, la identidad de agentes y los mecanismos avanzados de autorización y seguridad forman parte del desarrollo posterior.
+LangGraph figura como dependencia en `requirements.txt`, pero la coordinación activa utiliza métodos explícitos de Python. Su integración operativa, la validación semántica, la identidad autenticada de agentes y los mecanismos avanzados de autorización, revocación y aislamiento forman parte del desarrollo posterior. Las llamadas directas a las herramientas web requieren un contexto de autorización explícito; se conserva la interfaz principal existente con `--allow-web`. El código Python arbitrario dentro del proceso aún puede emitir contextos o utilizar otras bibliotecas de red.
 
 Los controles actuales no representan una garantía
 integral de seguridad ni una certificación para

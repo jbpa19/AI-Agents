@@ -4,13 +4,20 @@ import urllib3
 
 from bs4 import BeautifulSoup
 from urllib.parse import urlparse
+from interfaces.web_authorization import (
+    WebAuthorization, WebPermission, require_web_permission,
+)
 
 
-def _resolve_safe_target(url: str):
+def _resolve_safe_target(
+    url: str, *, authorization: WebAuthorization | None = None,
+):
     """
     Valida la URL, resuelve el dominio una sola vez
     y devuelve una IP pública para conectar directamente.
     """
+
+    require_web_permission(authorization, WebPermission.READ)
 
     try:
         parsed = urlparse(url)
@@ -87,16 +94,21 @@ def _resolve_safe_target(url: str):
         return None
 
 
-def is_safe_url(url: str) -> bool:
+def is_safe_url(
+    url: str, *, authorization: WebAuthorization | None = None,
+) -> bool:
     """Comprueba si una URL tiene un destino público permitido."""
 
-    return _resolve_safe_target(url) is not None
+    return _resolve_safe_target(url, authorization=authorization) is not None
 
 
-def read_webpage(url: str, max_chars: int = 8000):
+def read_webpage(
+    url: str, max_chars: int = 8000, *,
+    authorization: WebAuthorization | None = None,
+):
     """Descarga una página HTML usando una IP previamente validada."""
 
-    target = _resolve_safe_target(url)
+    target = _resolve_safe_target(url, authorization=authorization)
 
     if target is None:
         return {
@@ -308,16 +320,4 @@ def read_webpage(url: str, max_chars: int = 8000):
 
 
 if __name__ == "__main__":
-
-    url = input("Introduce una URL para leer: ")
-
-    result = read_webpage(url)
-
-    if result["success"]:
-        print("\nTÍTULO:", result["title"])
-        print("URL:", result["url"])
-        print("CARACTERES:", result["characters"])
-        print("\nCONTENIDO:\n")
-        print(result["content"])
-    else:
-        print("\nERROR:", result["content"])
+    raise SystemExit("Use python main.py research --topic TOPIC --allow-web")
