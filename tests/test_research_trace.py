@@ -195,3 +195,62 @@ class TestResearchTrace(unittest.TestCase):
         self.assertIn("INFORME GENERADO RECHAZADO",report)
         self.assertNotIn("UNVERIFIED",report)
         self.assertIn(QUOTE,report)
+
+    def research_with_model(self, *, response=None, side_effect=None):
+        from agents import researcher
+        with patch.object(researcher, "search_web", return_value=[{"title":"EVM","url":"https://example.test/a","description":"EVM summary"}]), \
+             patch.object(researcher, "read_webpage", return_value={"success":True,"title":"EVM","content":QUOTE}), \
+             patch.object(researcher, "llm") as llm:
+            llm.invoke.return_value = response
+            llm.invoke.side_effect = side_effect
+            return researcher.research("test", authorization=self.authorization)
+
+    def assert_evidence_only(self, response):
+        self.assertIn("INFORME GENERADO RECHAZADO", response)
+        self.assertIn(QUOTE, response)
+        self.assertNotIn("PRIVATE", response)
+
+    def test_model_connection_error_preserves_reviewed_evidence(self):
+        report = self.research_with_model(side_effect=ConnectionError("PRIVATE"))
+        self.assert_evidence_only(report)
+        self.assertIn("Análisis del modelo no disponible", report)
+
+    def test_missing_model_response_preserves_reviewed_evidence(self):
+        self.assert_evidence_only(self.research_with_model(response=None))
+
+    def test_empty_model_response_preserves_reviewed_evidence(self):
+        self.assert_evidence_only(self.research_with_model(response=SimpleNamespace(content=" ")))
+
+    def test_oversize_response_preserves_reviewed_evidence(self):
+        self.assert_evidence_only(self.research_with_model(response=SimpleNamespace(content="PRIVATE"*3000)))
+
+    def test_structured_nontext_preserves_reviewed_evidence(self):
+        self.assert_evidence_only(self.research_with_model(response=SimpleNamespace(content=[{"text":"PRIVATE"}])))
+
+    def test_tool_call_not_executed_or_released(self):
+        self.assert_evidence_only(self.research_with_model(response=SimpleNamespace(content="PRIVATE", tool_calls=[{"name":"shell"}])))
+
+    def test_invalid_tool_call_not_released(self):
+        self.assert_evidence_only(self.research_with_model(response=SimpleNamespace(content="PRIVATE", invalid_tool_calls=[{"name":"shell"}])))
+
+    def test_revocation_during_model_failure_blocks_evidence_release(self):
+        def fail(*args, **kwargs):
+            policy.revoke_web_authorization(self.authorization)
+            raise ConnectionError("PRIVATE")
+        with self.assertRaises(PermissionError):
+            self.research_with_model(side_effect=fail)
+
+    def test_revocation_during_malformed_model_response_blocks_release(self):
+        def malformed(*args, **kwargs):
+            policy.revoke_web_authorization(self.authorization)
+            return SimpleNamespace(content="PRIVATE", tool_calls=[{"name":"shell"}])
+        with self.assertRaises(PermissionError):
+            self.research_with_model(side_effect=malformed)
+
+    def test_audit_failure_after_model_blocks_evidence_release(self):
+        from interfaces.security_audit import AuditUnavailableError
+        def fail(*args, **kwargs):
+            policy.record_decision.side_effect = AuditUnavailableError("PRIVATE")
+            raise ConnectionError("PRIVATE")
+        with self.assertRaises(AuditUnavailableError):
+            self.research_with_model(side_effect=fail)

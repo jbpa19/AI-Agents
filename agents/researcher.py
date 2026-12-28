@@ -80,24 +80,38 @@ Una descripción de buscador (read=false) no es una página verificada."""
     prompt_data = json.dumps({"question": topic, "untrusted_evidence": evidence,
                               "quarantined_count": quarantined}, ensure_ascii=False)
 
+    # A local model failure must not lose already reviewed evidence.
+    # Recheck permissions before sending it to the model and before release,
+    # including every degraded path.
+    require_web_permission(authorization, WebPermission.READ, stage=AuditStage.RESEARCH_ENTRY)
+    validated = None
+    detail = ""
     try:
-
         print("\n[INVESTIGADOR] Analizando la información...")
-
         response = llm.invoke([("system", system_prompt), ("human", prompt_data)])
-        report = response.content
-        if (type(report) is not str or not report.strip() or len(report) > 16000
+        raw_report = response.content
+        if (type(raw_report) is not str or not raw_report.strip() or len(raw_report) > 16000
                 or getattr(response, "tool_calls", None)
                 or getattr(response, "invalid_tool_calls", None)):
-            return "Error: respuesta de investigación inválida."
+            detail = "Respuesta de investigación inválida."
+        else:
+            try:
+                validated, _ = validate_trace(raw_report, evidence, authorization=authorization)
+            except TraceReviewError:
+                detail = "Validación independiente no disponible."
+    except PermissionError:
+        raise
+    except Exception:
+        # Do not expose exception text, model output, or tool arguments.
+        detail = "Análisis del modelo no disponible."
 
-        try:
-            validated, _ = validate_trace(report, evidence, authorization=authorization)
-        except TraceReviewError:
-            validated = None
-        report = format_report(validated, evidence)
+    # Revocation/expiry/audit failure must override the evidence-only fallback.
+    require_web_permission(authorization, WebPermission.READ, stage=AuditStage.RESEARCH_ENTRY)
+    report = format_report(validated, evidence)
+    if detail:
+        report += "\n" + detail
 
-        return f"""
+    return f"""
 PREGUNTA INVESTIGADA:
 {topic}
 
@@ -114,11 +128,6 @@ FUENTES EN CUARENTENA: {quarantined}
 
 {source_text}
 """
-
-    except PermissionError:
-        raise
-    except Exception:
-        return "Error al generar el informe de investigación."
 
 
 if __name__ == "__main__":
