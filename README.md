@@ -182,6 +182,8 @@ The traceability validation change was validated on December 27, 2026: [338 auto
 
 The evidence-only fallback was validated on December 28, 2026: [348 automated tests passed](https://github.com/jbpa19/AI-Agents/actions/runs/52389460951), including 10 new integration regression tests for model failures, invalid responses and authorization at report release.
 
+The numeric review change was validated on December 28, 2026: [368 automated tests passed](https://github.com/jbpa19/AI-Agents/actions/runs/52390816634), including 18 new unit tests and two integration tests for bounded comparison and evidence-only fallback.
+
 ### Limited numeric discrepancy review
 
 A separate deterministic review in the parent process checks explicit dimensionless CPI/SPI assignments in up to three previously reviewed, successfully read source excerpts. It compares only distinct URLs, excludes ambiguous within-source values, unsupported number formats and potentially truncated terminal values, and reports different values as candidate discrepancies, not confirmed contradictions. Equal values or no comparable evidence do not prove correctness. Projects, time periods, context and source independence are not established; no source reliability score is inferred. This diagnostic runs even if the model fails or abstains and does not use model-generated claims. The existing authorization gate still applies before report release.
@@ -316,6 +318,7 @@ Earned Value Management (EVM).
 - El registro de auditoría superó [166 pruebas automatizadas](https://github.com/jbpa19/AI-Agents/actions/runs/52138612938), incluidas 19 nuevas pruebas de privacidad, correlación, permisos del archivo y denegación ante fallos del registro.
 - La separación de procesos superó [224 pruebas automatizadas](https://github.com/jbpa19/AI-Agents/actions/runs/52142333165), incluidas 16 nuevas pruebas del trabajador EVM.
 - La recuperación de evidencia superó [348 pruebas automatizadas](https://github.com/jbpa19/AI-Agents/actions/runs/52389460951), incluidas 10 nuevas pruebas ante fallos del modelo y verificación de permisos al entregar el informe.
+- La revisión numérica superó [368 pruebas automatizadas](https://github.com/jbpa19/AI-Agents/actions/runs/52390816634), incluidas 20 nuevas pruebas unitarias y de integración.
 - Revisión numérica limitada: compara asignaciones explícitas CPI/SPI de páginas leídas y revisadas, excluye valores ambiguos y formatos no admitidos y señala diferencias candidatas sin afirmar contradicción, independencia, identidad de proyecto o período ni veracidad. Funciona aunque falle el modelo y respeta la autorización de entrega.
 - Recuperación segura ante fallos del modelo: se conserva exclusivamente la evidencia externa revisada ante fallos de Ollama, respuestas inválidas o indisponibilidad del verificador; no se divulgan excepciones ni salidas rechazadas. Se comprueba el permiso READ antes del modelo y antes de entregar el informe, incluso en modo degradado.
 - La validación de trazabilidad superó [338 pruebas automatizadas](https://github.com/jbpa19/AI-Agents/actions/runs/52155711195), incluidas 28 nuevas pruebas de citas, autenticación, revocación y denegación segura.
