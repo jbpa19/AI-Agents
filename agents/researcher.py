@@ -6,6 +6,7 @@ from tools.web_reader import read_webpage
 from tools.research_broker import select_sources, MAX_READS
 from tools.research_evidence import review_evidence
 from tools.research_numeric_review import format_numeric_review
+from tools.research_source_quality import format_source_quality
 from tools.research_trace import label_sources, validate_trace, format_report, TraceReviewError
 from interfaces.web_authorization import (
     AuditStage, WebAuthorization, WebPermission, require_web_permission,
@@ -110,6 +111,7 @@ Una descripción de buscador (read=false) no es una página verificada."""
     require_web_permission(authorization, WebPermission.READ, stage=AuditStage.RESEARCH_ENTRY)
     report = format_report(validated, evidence)
     numeric_review = format_numeric_review(evidence)
+    source_quality = format_source_quality(evidence)
     if detail:
         report += "\n" + detail
 
@@ -127,6 +129,8 @@ FUENTES EN CUARENTENA: {quarantined}
 {report}
 
 {numeric_review}
+
+{source_quality}
 
 ========== EVIDENCIA EXTERNA NO CONFIABLE (REVISADA) ==========
 
