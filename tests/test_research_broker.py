@@ -173,9 +173,9 @@ class TestResearchBroker(unittest.TestCase):
         from agents import researcher
         results = [{**GOOD, "url":f"https://example.test/{i}"} for i in range(5)]
         with patch.object(researcher, "search_web", return_value=results), \
-             patch.object(researcher, "read_webpage", return_value={"success":True,"title":"Title","content":"Content"}) as read, \
+             patch.object(researcher, "read_webpage", return_value={"success":True,"title":"Title","content":"Content about EVM"}) as read, \
              patch.object(researcher, "llm") as llm:
-            llm.invoke.return_value = SimpleNamespace(content="Report")
+            llm.invoke.return_value = SimpleNamespace(content='{"status":"ok","claims":[{"kind":"interpretation","source_id":"S1","quote":"Content about EVM","text":"Report"}]}')
             report = researcher.research("test", authorization=self.authorization)
         self.assertIn("Report", report)
         self.assertEqual(read.call_count, 3)

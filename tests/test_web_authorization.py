@@ -164,9 +164,9 @@ class TestWebAuthorization(unittest.TestCase):
                 {"title": "Example", "url": URL, "description": "Description"}
             ]
             read.return_value = {
-                "success": True, "title": "Example", "content": "Article"
+                "success": True, "title": "Example", "content": "Article content"
             }
-            llm.invoke.return_value = SimpleNamespace(content="Mock report")
+            llm.invoke.return_value = SimpleNamespace(content='{"status":"ok","claims":[{"kind":"interpretation","source_id":"S1","quote":"Article content","text":"Mock report"}]}')
 
             report = Coordinator(allow_web=True).research("test")
 
